@@ -37,6 +37,7 @@ import {
 } from "./decideSync.ts";
 import type { ICloudClient, RemoteFile, WriteResult } from "./icloudClient.ts";
 import { UnreadableDataFileError } from "../../core/dataFile.ts";
+import { getStore } from "../../core/store.ts";
 import { ICloudError } from "./icloudError.ts";
 import {
   changedEventIcs,
@@ -270,7 +271,7 @@ class CalendarSync {
     const byUid = new Map(singles.map((s) => [s.read.uid, s]));
     for (const [entryId, link] of Object.entries(this.state.links)) {
       if (urls.has(link.url)) continue;
-      const moved = byUid.get(link.uid);
+      const moved = link.uid ? byUid.get(link.uid) : undefined;
       if (moved && !this.entryIds.has(moved.file.url))
         this.followTo(entryId, link, moved);
     }
@@ -290,7 +291,7 @@ class CalendarSync {
     link: EventLink,
     calendars: ICloudCalendar[],
   ): Promise<RemoteEvent | null> {
-    if (!link.uid || readEventEntry(entryId).kind !== "event") return null;
+    if (!link.uid) return null;
     for (const calendar of calendars)
       for (const url of await this.client.urlsOfUid(calendar.url, link.uid)) {
         const file = this.entryIds.has(url)
@@ -525,11 +526,12 @@ class CalendarSync {
     if (!calendar?.canWrite) return;
     for (const entryId of eventEntryIds(this.today, this.range.to)) {
       if (links[entryId] || this.settled.has(entryId)) continue;
-      const entry = readEventEntry(entryId);
-      if (entry.kind !== "event") continue;
-      await this.guard(entry.event.title, () =>
-        this.create(entryId, entry.event, calendar.url),
-      );
+      const title = getStore().getEntry(entryId)?.content.split("\n")[0] ?? "";
+      await this.guard(title, async () => {
+        const entry = readEventEntry(entryId);
+        if (entry.kind === "event")
+          await this.create(entryId, entry.event, calendar.url);
+      });
     }
   }
 }

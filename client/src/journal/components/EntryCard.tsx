@@ -167,6 +167,8 @@ export function EntryCard({
       setEditing(false);
       setEditingField(null);
     },
+    // A sync can have changed the entry. The editor then says so.
+    onError: () => qc.invalidateQueries({ queryKey: ["entries"] }),
   });
 
   const deleteMutation = useMutation({
@@ -200,7 +202,11 @@ export function EntryCard({
       ...(isEvent && eventChanges(opened, eventDraft)),
     };
     if (Object.keys(changes).length === 0) cancelEdit();
-    else updateMutation.mutate(changes);
+    else {
+      const { content, date, time, duration } = opened;
+      const base = { content, date, time, duration };
+      updateMutation.mutate({ ...changes, opened: base });
+    }
   }
 
   const previewType = useMemo(() => {

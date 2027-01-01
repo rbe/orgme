@@ -43,4 +43,25 @@ The day file holds the length and the place of an event, and the calendar, the p
 
 ## Review
 
-Not invoked yet.
+The review read the whole diff. Six check agents and `r-reviewer` worked in parallel, and `r-reviewer` read the fixes a second time. The first read had ten larger findings, and the second one five. All are fixed in this change, except the one case that ADR-2027-01-01-rs6 rule 10 names.
+
+- api-design: three findings, fixed. A failure of `tsdav` answered 500 and now answers 502, one refused event stopped the sync and is now named, and the route list names the routes that answer 409.
+- observability: five findings, fixed. The log now has the method and the status of a refused request, and the place where an event failed, without its text. The start prints the settings folder.
+- performance: three findings, fixed. The state was written after each event. A sync of 2,000 events took 16 s and now takes 1.4 s the first time and 0.2 s without a change, measured without the network. An old event still costs one read of its day file, which was left alone.
+- privacy: two findings, fixed. The text of an event or a part of a password could reach the log through the cause of an error.
+- security: three findings, fixed. A series without any date stopped the server, an answer without a length in its head had no limit, and the number of shown dates had none.
+- ux-ui-design: five findings, fixed. An open card kept its old time after a sync, a wrong length had no text at its field, a failed read looked like an empty day, and the focus was cut off and lost.
+- r-reviewer: a day file with a wrong head overwrote another day, an open card overwrote a change from iCloud, and an event came back or stood twice after a purge, a move, or a lost state. Each has a test in `server/src/calendar/icloud/routes.test.ts`.
+- methods, names, and pattern: the sync reads and writes entries only through `eventEntries.ts`, as the boundary says.
+- gates: `editorconfig`, `format`, `lint`, `test`, `integration`, and `coverage` passed with `TOOLS=host`. No test was skipped. The image build did not run here, because this machine has no Podman. CI is its check.
+- plan: proven: both ways on a button only, `icloud/routes.test.ts` "calls iCloud for the login and the sync only" and `assistantTools.test.ts` "has no tool that starts a sync with iCloud".
+- plan: proven: the password goes only to iCloud, `icloudFetch.test.ts`, and to one file with mode 0600 and to no answer and no log, `icloud/routes.test.ts`.
+- plan: proven: an event is an entry with a length and a place, `eventLength.test.ts`, `markdown.test.ts`, and `journal/routes.test.ts`.
+- plan: proven: series, invitations, and read-only calendars are only shown, `icloud/routes.test.ts`, `icsEvent.test.ts`, and `assistantTools.test.ts`.
+- plan: proven: the owner decides when both sides changed, `decideSync.test.ts`, `icloud/routes.test.ts`, and `ICloud.test.tsx`.
+- plan: proven: no event is lost or doubled after a delete, a move, a purge, or a stop, `icloud/routes.test.ts`.
+- plan: proven: times keep their instant across zones, `zonedTime.test.ts` and `icsEvent.test.ts`.
+- plan: proven: the settings, the button, the conflicts, and the dates on Kalender and Heute, `ICloud.test.tsx` and `EventFields.test.tsx`.
+- plan: proven: the containers mount the settings folder, `make -n run` prints the mount.
+- regression: none, this change fixes no fault.
+- Left alone: nothing ran against iCloud itself. The first sync of the owner is that test. The password is not encrypted yet, W-2027-01-01-8wm.

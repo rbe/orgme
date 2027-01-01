@@ -210,6 +210,8 @@ export interface CaptureRequest {
   request: true;
 }
 
+export type OpenedEntry = Pick<Entry, "content" | "date" | "time" | "duration">;
+
 export const api = {
   /** The listed subsystems with their state (ADR-0025 decision 9). */
   subsystems: {
@@ -313,6 +315,8 @@ export const api = {
         time?: string;
         /** The length of an event, as `90m` or `2d`; `""` clears it. */
         duration?: string;
+        /** What the editor opened with. `409` when the entry has changed since. */
+        opened?: OpenedEntry;
       },
     ) => req<Entry>("PUT", `/entries/${id}`, data),
 

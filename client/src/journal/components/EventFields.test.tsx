@@ -79,10 +79,18 @@ const press = (name: string) =>
 /** Lets a save that should not happen reach the server. */
 const settle = () => new Promise((r) => setTimeout(r, 20));
 
+/** Saves and gives the changes. Each save also names what the editor opened. */
 async function save(puts: Record<string, unknown>[]) {
   press("Speichern");
   await waitFor(() => expect(puts).toHaveLength(1));
-  return puts[0];
+  const { opened, ...changes } = puts[0];
+  expect(Object.keys(opened as object).sort()).toEqual([
+    "content",
+    "date",
+    "duration",
+    "time",
+  ]);
+  return changes;
 }
 
 describe("the event on its card", () => {

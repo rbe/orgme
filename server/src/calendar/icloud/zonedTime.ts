@@ -66,7 +66,6 @@ export function instantOf(wall: WallTime, zone: string): Date {
     Math.floor(ms / MINUTE_MS) * MINUTE_MS;
   const first = wanted - offsetAt(wanted);
   const second = wanted - offsetAt(first);
-  return new Date(
-    asUtc(wallTimeOf(new Date(second), zone)) === wanted ? second : first,
-  );
+  const isShown = asUtc(wallTimeOf(new Date(second), zone)) === wanted;
+  return new Date(isShown ? second : Math.max(first, second));
 }

@@ -37,6 +37,8 @@ export class FakeCalendarServer {
   beforeWrite: (path: string) => void = () => {};
   /** Runs when a request arrives, before its answer. */
   onRequest: (method: string, path: string) => Promise<void> | void = () => {};
+  /** The server does not know the search by UID. */
+  isSearchRefused = false;
   onReport: (body: string) => void = () => {};
   /** The body of each REPORT answer, when a test needs a broken one. */
   brokenReport: string | null = null;
@@ -81,6 +83,8 @@ export class FakeCalendarServer {
     const failure = this.failWith(method, path);
     if (failure) return res.writeHead(failure).end();
     if (method === "PROPFIND") return this.sendXml(res, this.findProps(path));
+    if (this.isSearchRefused && body.includes("text-match"))
+      return res.writeHead(403).end();
     if (method === "REPORT" && this.brokenReport) {
       res.writeHead(207, { "content-type": "application/xml" });
       return res.end(this.brokenReport);

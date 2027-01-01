@@ -37,11 +37,14 @@ function unexpectedAnswer(): ICloudError {
 }
 
 /** An error of tsdav quotes the answer, and so the events. It stays out of the log. */
-async function plainFailure<T>(answer: Promise<T>): Promise<T> {
+async function plainFailure<T>(
+  answer: Promise<T>,
+  failure: () => Error = unexpectedAnswer,
+): Promise<T> {
   try {
     return await answer;
   } catch (err) {
-    throw err instanceof ICloudError ? err : unexpectedAnswer();
+    throw err instanceof ICloudError ? err : failure();
   }
 }
 
@@ -134,7 +137,11 @@ export function createICloudClient(login: ICloudLogin, server: CalendarServer) {
     return matchingUrls(calendar, { "time-range": { _attributes: range } });
   }
 
-  async function matchingUrls(calendar: string, condition: object) {
+  async function matchingUrls(
+    calendar: string,
+    condition: object,
+    failure = unexpectedAnswer,
+  ) {
     const events = { _attributes: { name: "VEVENT" }, ...condition };
     const filter = {
       _attributes: { name: "VCALENDAR" },
@@ -148,9 +155,10 @@ export function createICloudClient(login: ICloudLogin, server: CalendarServer) {
         depth: "1",
         fetch,
       }),
+      failure,
     );
     // A failed read must not look like an empty calendar.
-    if (responses.some((r) => !r.ok)) throw unexpectedAnswer();
+    if (responses.some((r) => !r.ok)) throw failure();
     return responses
       .filter((r) => r.href && r.props?.getetag !== undefined)
       .map((r) => new URL(r.href as string, calendar).href);
@@ -220,14 +228,17 @@ export function createICloudClient(login: ICloudLogin, server: CalendarServer) {
 
     /** The addresses in `calendar` of the event with this UID, at any time. */
     async urlsOfUid(calendar: string, uid: string): Promise<string[]> {
-      const urls = await matchingUrls(calendar, {
+      // A refused search fails only the event that it is for.
+      const failure = () => new Error("The search failed");
+      const condition = {
         "prop-filter": {
           _attributes: { name: "UID" },
           "text-match": { _attributes: { collation: "i;octet" }, _text: uid },
         },
-      });
+      };
+      const urls = await matchingUrls(calendar, condition, failure);
       // A server that does not know the filter answers with each event.
-      if (urls.length > MAX_COPIES) throw new Error("The search failed");
+      if (urls.length > MAX_COPIES) throw failure();
       return urls;
     },
 

@@ -144,6 +144,13 @@ describe("list_tasks", () => {
   });
 });
 
+// id: ADR-2027-01-01-rs6
+it("has no tool that starts a sync with iCloud", () => {
+  const names = tools.map(({ name }) => name);
+  expect(names).toContain("list_events");
+  expect(names.filter((name) => /sync|cloud/i.test(name))).toEqual([]);
+});
+
 describe("list_events", () => {
   beforeEach(() => {
     store.upsertEntry(

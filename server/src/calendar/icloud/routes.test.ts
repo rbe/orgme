@@ -494,6 +494,79 @@ describe("a sync that must not lose or double an event", () => {
     expect(await entries()).toEqual([]);
   });
 
+  it("deletes the event of a purged note at iCloud", async () => {
+    const entry = await syncedEvent();
+    await change(entry.id, { type: "note" });
+    await purge(entry.id);
+    await sync();
+    expect(fake.events.size).toBe(0);
+    expect(await entries()).toEqual([]);
+  });
+
+  it("names a new event in a day file with a wrong head, and sends the next one", async () => {
+    await connect();
+    await addEvent("Kino");
+    const last = addDaysToKey(DAY, 2);
+    const good = await addEvent("Theater", { date: last });
+    const text = fs.readFileSync(dayFile(DAY), "utf8");
+    const wrong = text.replaceAll(DAY, addDaysToKey(DAY, 1));
+    fs.writeFileSync(dayFile(DAY), wrong);
+    const { problems } = await sync();
+    expect(problems).toEqual([{ code: "failed", name: "Kino" }]);
+    expect(remoteText(`${good.id}.ics`)).toBeDefined();
+  });
+
+  it("does not save an editor over a change that a sync brought", async () => {
+    const entry = await syncedEvent();
+    const { content, date, time, duration } = entry;
+    const opened = { content, date, time, duration };
+    fake.put(`${PRIVATE}a.ics`, ics("Zahnarzt", DAY, ["DESCRIPTION:Karte"]));
+    await sync();
+    const late = await change(entry.id, { content: "Arzt", opened });
+    expect(late.status).toBe(409);
+    expect((await entries())[0].content).toContain("Karte");
+    const [{ content: now }] = await entries();
+    const again = { content: "Arzt", opened: { ...opened, content: now } };
+    expect((await change(entry.id, again)).status).toBe(200);
+  });
+
+  it("asks about an event that the owner deleted and that moved away", async () => {
+    const entry = await syncedEvent();
+    await call("DELETE", `/api/entries/${entry.id}`);
+    fake.calendars.set("arbeit", { canWrite: true });
+    await connect();
+    fake.events.delete(`${PRIVATE}a.ics`);
+    const far = addDaysToKey(TODAY, 400);
+    fake.put("/home/arbeit/b.ics", ics("Zahnarzt", far), { isOutside: true });
+    const { conflicts } = await sync();
+    expect(conflicts).toEqual([
+      expect.objectContaining({
+        entryId: entry.id,
+        orgme: { kind: "deleted" },
+      }),
+    ]);
+  });
+
+  it("goes on when iCloud refuses the search for a moved event", async () => {
+    await syncedEvent();
+    fake.events.delete(`${PRIVATE}a.ics`);
+    fake.put(`${PRIVATE}b.ics`, ics("Friseur"));
+    fake.isSearchRefused = true;
+    const { problems } = await sync();
+    expect(problems).toEqual([{ code: "failed", name: "Zahnarzt" }]);
+    expect(await entries()).toHaveLength(2);
+  });
+
+  it("leaves the events of another Apple ID on both sides", async () => {
+    await syncedEvent();
+    fake.calendars.clear();
+    fake.calendars.set("anderes", { canWrite: true });
+    await connect("anderes");
+    expect((await sync()).lastCounts).toEqual({ toOrgMe: 0, toICloud: 0 });
+    expect(remoteText()).toBeDefined();
+    expect(await entries()).toHaveLength(1);
+  });
+
   it("finds an event that moved to another calendar and out of the range", async () => {
     const entry = await syncedEvent();
     fake.calendars.set("arbeit", { canWrite: true });

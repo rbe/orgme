@@ -10,6 +10,7 @@ import {
   type ParsedJournalEntry,
 } from "./markdown.ts";
 import { indexJournalFile } from "./indexer.ts";
+import { UnreadableDataFileError } from "../core/dataFile.ts";
 import { detectType } from "../ai/typeDetect.ts";
 import { isEventLength } from "../../../shared/src/journal/eventLength.ts";
 import { isDateKey } from "../../../shared/src/kernel/dateKey.ts";
@@ -141,6 +142,26 @@ function invalidLengthError(duration: unknown): string | null {
 }
 
 const ONLY_EVENT_HAS_LENGTH = "Nur ein Termin hat eine Dauer";
+
+const ENTRY_CHANGED =
+  "Der Eintrag wurde inzwischen geändert, zum Beispiel von einem Abgleich. Bitte neu öffnen und noch einmal ändern";
+
+/**
+ * True when the entry is no longer what the editor opened. Without this, a save
+ * during a sync would send the old text back to iCloud (ADR-2027-01-01-rs6
+ * rule 8).
+ */
+function hasChangedSince(
+  opened: Record<string, unknown>,
+  { meta, content }: ParsedJournalEntry,
+  date: string,
+): boolean {
+  const now = { content, date, time: meta.time, duration: meta.duration };
+  return Object.entries(now).some(
+    ([field, value]) =>
+      opened[field] !== undefined && (opened[field] ?? "") !== (value ?? ""),
+  );
+}
 
 /** The type of an entry after its text changed. */
 function typeOfEditedText(
@@ -393,6 +414,7 @@ entriesRouter.put("/:id", (req, res) => {
     date,
     time,
     duration,
+    opened,
   } = req.body as any;
   if (date !== undefined && !isValidJournalDate(date)) {
     return res.status(400).json({
@@ -415,6 +437,8 @@ entriesRouter.put("/:id", (req, res) => {
     return res.status(404).json({ error: ENTRY_GONE_FROM_FILE });
   }
   const e = journal.entries[idx];
+  if (opened && hasChangedSince(opened, e, journal.date))
+    return res.status(409).json({ error: ENTRY_CHANGED });
   const before = { ...e.meta };
   if (status !== undefined) e.meta.status = status;
   if (priority !== undefined) e.meta.priority = priority || undefined; // "" clears
@@ -475,9 +499,15 @@ entriesRouter.post("/:id/purge", (req, res) => {
   const filePath = journalPath(settings.dataDir, row.date);
   const journal = readJournalFile(filePath);
   const idx = journal.entries.findIndex((e) => e.meta.id === req.params.id);
-  // First, so a damaged state of the sync keeps the event. No other entry needs it.
-  if (row.type === "event")
+  // First, so a damaged state of the sync keeps the event in the bin.
+  try {
     rememberPurgedEvent(settings.dataDir, req.params.id);
+  } catch (err) {
+    // Another entry hardly ever has an event at iCloud, and the bin must work.
+    if (row.type === "event" || !(err instanceof UnreadableDataFileError))
+      throw err;
+    console.error(`[icloud] A purge was not remembered: ${err.message}`);
+  }
   // Unlike PUT/DELETE/restore this stays lenient on `idx < 0`: purge asks for
   // the row to be gone, and a row whose markdown block already vanished is
   // exactly the ghost the recycle bin needs to be able to clear. 404 here
