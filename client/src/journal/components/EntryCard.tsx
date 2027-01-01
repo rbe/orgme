@@ -454,7 +454,7 @@ export function EntryCard({
               </button>
             )}
 
-            {entry.type === "task" && !isFinished && (
+            {entry.type === "task" && (!isFinished || entry.repeat) && (
               <RepeatSelect
                 label={t("repeat")}
                 rule={entry.repeat}

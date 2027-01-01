@@ -90,11 +90,16 @@ describe("the repetition on the card of a task", () => {
     expect(repeatSelect()?.selectedOptions[0].text).toBe("alle 5 Monate");
   });
 
-  it("is not on a note or a finished task", () => {
+  it("is on a finished task that still holds the rule, so it can end", () => {
+    renderWithClient(<EntryCard entry={{ ...TASK, status: "finished" }} />);
+    expect(repeatSelect()?.value).toBe("1m");
+  });
+
+  it("is not on a note or a finished task without a rule", () => {
     renderWithClient(
       <>
         <EntryCard entry={{ ...TASK, type: "note", repeat: null }} />
-        <EntryCard entry={{ ...TASK, status: "finished" }} />
+        <EntryCard entry={{ ...TASK, status: "finished", repeat: null }} />
       </>,
     );
     expect(repeatSelect()).toBeNull();
@@ -130,6 +135,10 @@ describe("the repetition in the capture bar", () => {
     renderWithClient(<CaptureBar />);
     fireEvent.click(screen.getByLabelText("Weitere Optionen anzeigen"));
     fireEvent.change(repeatSelect()!, { target: { value: "2w" } });
+    fireEvent.change(screen.getByLabelText("Neuer Eintrag"), {
+      target: { value: "event: choir" },
+    });
+    expect(repeatSelect()).toMatchObject({ disabled: true, value: "" });
     await capture("event: choir");
     expect(sent[0]).toMatchObject({ type: "event" });
     expect(sent[0]).not.toHaveProperty("repeat");

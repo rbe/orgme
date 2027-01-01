@@ -7,7 +7,6 @@ import {
   writeJournalFile,
   todayStr,
   currentTime,
-  type ParsedJournal,
   type ParsedJournalEntry,
 } from "./markdown.ts";
 import { indexJournalFile } from "./indexer.ts";
@@ -17,18 +16,11 @@ import {
   isRepeatRule,
   plainRepeatRule,
 } from "../../../shared/src/journal/repeatRule.ts";
-import {
-  finishesRepetition,
-  nextTaskOf,
-  settleRepeatRule,
-  takesFinishBack,
-} from "./repeatingTask.ts";
+import { isValidJournalDate, journalPath, refsUsedBy } from "./dayFile.ts";
+import { addDueTasks, settleRepeatRule } from "./repeatingTask.ts";
 import { v4 as uuidv4 } from "uuid";
-import path from "path";
 
 export const entriesRouter = Router();
-
-const JOURNAL_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
  * The index row exists but the entry is no longer in its markdown file — the
@@ -46,11 +38,6 @@ const ENTRY_GONE_FROM_FILE = "Eintrag nicht in der Journaldatei gefunden";
  */
 const ENTRY_GONE =
   "Eintrag nicht gefunden — vermutlich zwischenzeitlich gelöscht";
-
-/** True for a well-formed `YYYY-MM-DD` journal date (guards `journalPath`). */
-export function isValidJournalDate(date: unknown): date is string {
-  return typeof date === "string" && JOURNAL_DATE_RE.test(date);
-}
 
 const DATE_FIELD_LABELS = { deadline: "Frist", follow_up: "Wiedervorlage" };
 
@@ -140,79 +127,6 @@ function invalidRepeatError(repeat: unknown): string | null {
   if (repeat === undefined || repeat === null || repeat === "") return null;
   if (isRepeatRule(repeat) && plainRepeatRule(repeat) === repeat) return null;
   return "Wiederholung muss eine Zahl von 1 bis 99 mit d, w, m oder y sein (z. B. 1m für jeden Monat)";
-}
-
-function journalPath(dataDir: string, date: string) {
-  if (!isValidJournalDate(date)) {
-    throw new Error(`Invalid journal date: ${date}`);
-  }
-  const year = date.slice(0, 4);
-  return path.join(dataDir, "journal", year, `${date}.md`);
-}
-
-/** The refs `entry` resolves names through: its assignees and the @/# names in its text. */
-function refsUsedBy(
-  entry: ParsedJournalEntry,
-  refs: Record<string, string>,
-): Record<string, string> {
-  // Without their case, as the index links them.
-  const assignees = (entry.meta.assigneeNames ?? []).join("\n").toLowerCase();
-  const text = `${assignees}\n${entry.content.toLowerCase()}`;
-  return Object.fromEntries(
-    Object.entries(refs).filter(([name]) => text.includes(name.toLowerCase())),
-  );
-}
-
-/** A hand-written deadline that is no date has no next one. */
-const DEADLINE_WITHOUT_NEXT =
-  "Die Frist dieser Aufgabe ist kein Datum, darum gibt es keine nächste Frist — bitte die Frist korrigieren";
-
-/**
- * Writes the next task of the finished `task` into the day file of today, and
- * names it in `task`. `journal` is the day of `task`, which the caller writes
- * afterwards, also when the task moves to another day: a failure between the two writes leaves one task too many, and
- * never ends the repetition. False when there is no next deadline.
- */
-function addNextTask(
-  task: ParsedJournalEntry,
-  journal: ParsedJournal,
-  journalFile: string,
-): boolean {
-  const next = nextTaskOf(task, uuidv4(), currentTime());
-  if (!next) return false;
-  task.meta.next = next.meta.id;
-  const today = todayStr();
-  const todayFile = journalPath(getSettings().dataDir, today);
-  upsertJournalEntry(todayFile, today, next, refsUsedBy(next, journal.refs));
-  if (todayFile === journalFile) journal.entries.push(next);
-  else indexJournalFile(todayFile);
-  return true;
-}
-
-/**
- * Moves the next task of `task` to the recycle bin, because the owner opened
- * `task` again. A next task that the owner already works on stays.
- */
-function takeNextTaskBack(
-  task: ParsedJournalEntry,
-  journal: ParsedJournal,
-  journalFile: string,
-): void {
-  const row = getStore().getEntry(task.meta.next ?? "");
-  const nextFile = row && journalPath(getSettings().dataDir, row.date);
-  const nextJournal =
-    nextFile === journalFile ? journal : nextFile && readJournalFile(nextFile);
-  const next =
-    nextJournal &&
-    nextJournal.entries.find(({ meta }) => meta.id === task.meta.next);
-  if (next && !next.meta.deleted && next.meta.status !== "open") return;
-  task.meta.next = undefined;
-  if (!next || next.meta.deleted) return;
-  next.meta.deleted = true;
-  if (nextFile && nextJournal && nextFile !== journalFile) {
-    writeJournalFile(nextFile, nextJournal);
-    indexJournalFile(nextFile);
-  }
 }
 
 /** The type of an entry after its text changed. */
@@ -428,7 +342,9 @@ async function createEntry(req: Request, res: Response) {
   indexJournalFile(filePath);
   store.save();
 
-  return res.status(201).json({ ...entryWithEntities(id), detectedByAi });
+  const created = { ...entryWithEntities(id), detectedByAi };
+  if (repeat) addDueTasks(todayStr());
+  return res.status(201).json(created);
 }
 
 // PUT /api/entries/:id
@@ -487,13 +403,6 @@ entriesRouter.put("/:id", (req, res) => {
   if (repeat && e.meta.type !== "task")
     return res.status(400).json({ error: REPEATS_ONLY_TASK });
   settleRepeatRule(e.meta, before, { repeat: repeat ?? undefined }, todayStr());
-  const hasNext = store.getEntry(e.meta.next ?? "")?.deleted === 0;
-  if (finishesRepetition(e.meta, before, hasNext)) {
-    if (!addNextTask(e, journal, oldFilePath))
-      return res.status(400).json({ error: DEADLINE_WITHOUT_NEXT });
-  } else if (takesFinishBack(e.meta, before))
-    takeNextTaskBack(e, journal, oldFilePath);
-
   if (date !== undefined && date !== row.date) {
     // Move entry to a different day's file. The target is written first, so
     // a failure leaves the entry where it was rather than in neither file,
@@ -513,6 +422,7 @@ entriesRouter.put("/:id", (req, res) => {
   }
 
   store.save();
+  if (e.meta.repeat) addDueTasks(todayStr());
   return res.json(entryWithEntities(req.params.id));
 });
 

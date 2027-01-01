@@ -1,16 +1,39 @@
 /**
- * Repeating tasks (ADR-2027-01-01-6ey). Only a finish through the API creates
- * the next task: no timer does, and the watcher does not.
+ * Repeating tasks (ADR-2027-01-01-6ey). The newest task of a repetition holds
+ * its rule. When its next date comes, OrgMe writes the next task and the rule
+ * moves there, in any status of the older task.
  */
 
+import { v4 as uuidv4, v5 as uuidv5 } from "uuid";
 import {
   isRepeatRule,
   moveWithDeadline,
   nextDeadline,
   plainRepeatRule,
 } from "../../../shared/src/journal/repeatRule.ts";
-import { isDateKey } from "../../../shared/src/kernel/dateKey.ts";
-import type { EntryMeta, ParsedJournalEntry } from "./markdown.ts";
+import { isDateKey, localDateKey } from "../../../shared/src/kernel/dateKey.ts";
+import { getStore, type EntryRow } from "../core/store.ts";
+import { getSettings } from "../settings/settings.ts";
+import { journalPath, refsUsedBy } from "./dayFile.ts";
+import { indexJournalFile } from "./indexer.ts";
+import {
+  readJournalFile,
+  upsertJournalEntry,
+  writeJournalFile,
+  type EntryMeta,
+  type ParsedJournalEntry,
+} from "./markdown.ts";
+
+/**
+ * The most tasks that one repetition adds at once. A daily task with a
+ * mistyped year would otherwise write thousands. The newest dates stay.
+ */
+const MAX_DUE_TASKS = 31;
+
+const DAY_CHECK_MS = 60_000;
+
+/** Any fixed UUID: the id of a next task comes from it and the older id. */
+const NEXT_TASK_NAMESPACE = "5b0f3c52-8f0e-4c55-9d0b-6a3f0a7c1e42";
 
 /** What `PUT /api/entries/:id` says about the repetition. */
 interface RepeatChange {
@@ -29,10 +52,7 @@ export function settleRepeatRule(
   today: string,
 ): void {
   if (meta.type !== "task") {
-    if (before.type === "task") {
-      meta.repeat = undefined;
-      meta.next = undefined;
-    }
+    if (before.type === "task") meta.repeat = undefined;
     return;
   }
   const currentRule = meta.repeat && plainRepeatRule(meta.repeat);
@@ -46,31 +66,6 @@ export function settleRepeatRule(
   const deadlineRemoved = before.deadline !== undefined && !repeat;
   if (deadlineRemoved) meta.repeat = undefined;
   else meta.deadline = today;
-}
-
-/** True when the change finishes a repeating task that has no next task yet. `hasNext` is false when that task is in the recycle bin or gone. */
-export function finishesRepetition(
-  meta: EntryMeta,
-  before: EntryMeta,
-  hasNext: boolean,
-): boolean {
-  return (
-    meta.type === "task" &&
-    before.status !== "finished" &&
-    meta.status === "finished" &&
-    isRepeatRule(meta.repeat) &&
-    !hasNext
-  );
-}
-
-/** True when the change opens a finished task that has a next task. */
-export function takesFinishBack(meta: EntryMeta, before: EntryMeta): boolean {
-  return (
-    meta.type === "task" &&
-    before.status === "finished" &&
-    meta.status !== "finished" &&
-    !!meta.next
-  );
 }
 
 /** The ticked boxes of a checklist are empty again in the next task. */
@@ -87,30 +82,115 @@ function movedFollowUp(
   return isDateKey(followUp) ? moveWithDeadline(followUp, from, to) : followUp;
 }
 
-/**
- * The task that follows the finished `task`, or `null` when no next deadline
- * can be calculated, as for a hand-written `deadline=soon`.
- */
-export function nextTaskOf(
+type NextDate = NonNullable<ReturnType<typeof nextDeadline>>;
+
+/** The dates of `rule` after `deadline`, until `today`, oldest first. */
+function dueDates(deadline: string, rule: string, today: string): NextDate[] {
+  const dates: NextDate[] = [];
+  let next = nextDeadline(deadline, rule);
+  while (next && isDateKey(next.deadline) && next.deadline <= today) {
+    dates.push(next);
+    next = nextDeadline(next.deadline, next.repeat);
+  }
+  return dates.slice(-MAX_DUE_TASKS);
+}
+
+/** The task for `next`, as a copy of the older `task`. */
+function nextTaskOf(
   task: ParsedJournalEntry,
+  next: NextDate,
   id: string,
-  time: string,
-): ParsedJournalEntry | null {
-  const { repeat, deadline, follow_up } = task.meta;
-  if (!repeat || !isDateKey(deadline)) return null;
-  const next = nextDeadline(deadline, repeat);
-  if (!next || !isDateKey(next.deadline)) return null;
+): ParsedJournalEntry {
+  const { deadline = next.deadline, follow_up } = task.meta;
   return {
     meta: {
       ...task.meta,
       id,
-      time,
       status: "open",
-      next: undefined,
       deadline: next.deadline,
       repeat: next.repeat,
       follow_up: movedFollowUp(follow_up, deadline, next.deadline),
     },
     content: withEmptyBoxes(task.content),
   };
+}
+
+/** Writes `rule` into the heading of an entry. No rule ends its repetition. */
+function writeRule(row: EntryRow, rule: string | undefined): void {
+  const journal = readJournalFile(row.file_path);
+  const entry = journal.entries.find(({ meta }) => meta.id === row.id);
+  if (!entry) return;
+  entry.meta.repeat = rule;
+  writeJournalFile(row.file_path, journal);
+  indexJournalFile(row.file_path);
+}
+
+/** Writes the task for `next` into the day file of its deadline. */
+function writeNextTask(row: EntryRow, next: NextDate, id: string): void {
+  const journal = readJournalFile(row.file_path);
+  const task = journal.entries.find(({ meta }) => meta.id === row.id);
+  if (!task) return;
+  const file = journalPath(getSettings().dataDir, next.deadline);
+  const nextTask = nextTaskOf(task, next, id);
+  const refs = refsUsedBy(nextTask, journal.refs);
+  upsertJournalEntry(file, next.deadline, nextTask, refs);
+  indexJournalFile(file);
+}
+
+/**
+ * Moves the repetition of `row` to its task for `next`, and returns that task.
+ * The next task is written first, and its id comes from the older one. So a
+ * failure between the two writes does not end the repetition, and the next
+ * run finds the task and writes no second one.
+ */
+function moveRepetition(row: EntryRow, next: NextDate): EntryRow | undefined {
+  const store = getStore();
+  const fixedId = uuidv5(row.id, NEXT_TASK_NAMESPACE);
+  const known = store.getEntry(fixedId);
+  // The owner deleted that task and then chose a rule for the older one again.
+  const id = known?.deleted ? uuidv4() : fixedId;
+  if (known && !known.deleted) writeRule(known, next.repeat);
+  else writeNextTask(row, next, id);
+  writeRule(row, undefined);
+  return store.getEntry(id);
+}
+
+function addDueTasksOf(row: EntryRow, today: string): void {
+  if (!row.repeat || !isDateKey(row.deadline)) return;
+  let holder: EntryRow | undefined = row;
+  for (const next of dueDates(row.deadline, row.repeat, today)) {
+    if (!holder) return;
+    holder = moveRepetition(holder, next);
+  }
+}
+
+/**
+ * Writes each task of a repetition whose date is `today` or before. A day file
+ * that cannot be read or written stops only its own repetition, until the next
+ * day or the next start.
+ */
+export function addDueTasks(today: string): void {
+  const store = getStore();
+  const rows = store.queryEntries({ type: "task" }).filter((r) => r.repeat);
+  for (const row of rows) {
+    try {
+      addDueTasksOf(row, today);
+    } catch (err) {
+      console.error(`[repeat] No next task for the entry ${row.id}:`, err);
+    }
+  }
+  if (rows.length > 0) store.save();
+}
+
+/** Adds the due tasks now, and again at each new day while the server runs. */
+export function startRepeatingTasks(): NodeJS.Timeout {
+  let checkedDay = "";
+  const checkDay = () => {
+    const today = localDateKey();
+    if (today === checkedDay) return;
+    checkedDay = today;
+    addDueTasks(today);
+  };
+  checkDay();
+  return setInterval(checkDay, DAY_CHECK_MS).unref();
 }

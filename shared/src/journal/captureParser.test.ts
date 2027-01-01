@@ -251,17 +251,18 @@ describe("parseCapture with a repetition", () => {
     const parsed = parseCapture("event: choir !weekly every week");
     expect(parsed.type).toBe("event");
     expect(parsed.repeat).toBeUndefined();
-    expect(parsed.content).toBe("event: choir !weekly every week");
+    expect(parsed.content).toBe("event: choir every week !weekly");
   });
 
-  it.each(["!weekly event: choir", "!2027-02-01 event: choir !weekly"])(
-    "keeps the marker of the event %s",
-    (text) => {
-      expect(parseCapture(text)).toMatchObject({ type: "event" });
-      expect(parseCapture(text).repeat).toBeUndefined();
-      expect(parseCapture(text).content).toContain("!weekly");
-    },
-  );
+  it.each([
+    "!weekly event: choir",
+    "!2027-02-01 event: choir !weekly",
+    "%(low,high) event: choir !weekly",
+  ])("keeps the marker of the event %s", (text) => {
+    expect(parseCapture(text)).toMatchObject({ type: "event" });
+    expect(parseCapture(text).repeat).toBeUndefined();
+    expect(parseCapture(text).content).toBe("event: choir !weekly");
+  });
 
   it("reads a repetition before a task marker", () => {
     expect(parseCapture("!weekly todo: trash")).toMatchObject({

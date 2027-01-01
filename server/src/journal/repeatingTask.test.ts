@@ -64,138 +64,183 @@ describe("repeating tasks", () => {
   const dayFile = (day: string) =>
     path.join(root, "journal", day.slice(0, 4), `${day}.md`);
 
-  it("brings the task back with the next deadline when it is finished", async () => {
-    const rent = await create({
-      date: "2026-12-20",
-      deadline: "2027-01-01",
-      follow_up: "2026-12-30",
-      priority: "high",
-      complexity: "low",
-      repeat: "1m",
-    });
-    const finished = await change(rent.id, { status: "finished" });
+  /** The day changes while the server runs, or the server starts on `day`. */
+  async function onDay(day: string) {
+    vi.setSystemTime(new Date(`${day}T00:01:00`));
+    const { addDueTasks } = await import("./repeatingTask.ts");
+    addDueTasks(day);
+  }
 
-    expect(finished.status).toBe("finished");
-    const open = await openTasks();
-    expect(open).toHaveLength(1);
-    expect(open[0]).toMatchObject({
-      date: TODAY,
-      content: "Pay rent",
+  const allTasks = async () => {
+    const res = await fetch(`${baseUrl}?type=task`);
+    return ((await res.json()) as Entry[]).sort((a, b) =>
+      (a.deadline ?? "").localeCompare(b.deadline ?? ""),
+    );
+  };
+  const deadlines = async () => (await allTasks()).map((t) => t.deadline);
+
+  it("adds the next task on its date, while the last one is still open", async () => {
+    const rent = await create({
       deadline: "2027-02-01",
       follow_up: "2027-01-30",
       priority: "high",
       complexity: "low",
       repeat: "1m",
     });
-  });
+    await onDay("2027-02-28");
+    expect(await deadlines()).toEqual(["2027-02-01"]);
 
-  it("brings each missed date back in its turn", async () => {
-    await create({ deadline: "2026-11-01", repeat: "1m" });
-    const deadlines: (string | null)[] = [];
-    for (let n = 0; n < 3; n++) {
-      const [task] = await openTasks();
-      await change(task.id, { status: "finished" });
-      deadlines.push((await openTasks())[0].deadline);
-    }
-    expect(deadlines).toEqual(["2026-12-01", "2027-01-01", "2027-02-01"]);
-  });
-
-  it.each(["2026-12-20", TODAY])(
-    "keeps people, topics, and an empty checklist, from a task of %s",
-    async (date) => {
-      const anna = path.join(root, "entities", "anna.md");
-      const { writeEntityFile } = await import("./markdown.ts");
-      const { indexEntityFile } = await import("./indexer.ts");
-      writeEntityFile(anna, {
-        id: "anna",
-        type: "person",
-        name: "Anna",
-        created: TODAY,
-      });
-      indexEntityFile(anna);
-      const task = await create({
-        date,
-        content: "Call @Anna\n- [x] ask\n- [ ] note",
-        assigneeIds: ["anna"],
-        mentionIds: ["anna"],
-        repeat: "1w",
-      });
-      await change(task.id, { status: "finished" });
-      const [next] = await openTasks();
-      expect(next.content).toBe("Call @Anna\n- [ ] ask\n- [ ] note");
-      expect(next.entities.map((e) => e.role).sort()).toEqual([
-        "assignee",
-        "mention",
-      ]);
-    },
-  );
-
-  it.each(["2026-12-20", TODAY])(
-    "takes the next task back when the finish of a task of %s was a mistake",
-    async (date) => {
-      const rent = await create({ date, deadline: "2027-01-01", repeat: "1m" });
-      await change(rent.id, { status: "finished" });
-      await change(rent.id, { status: "open" });
-      expect((await openTasks()).map((t) => t.id)).toEqual([rent.id]);
-
-      // The repetition goes on after the second finish.
-      await change(rent.id, { status: "finished" });
-      expect((await openTasks()).map((t) => t.deadline)).toEqual([
-        "2027-02-01",
-      ]);
-    },
-  );
-
-  it("creates one next task only, also when the finished one opens again later", async () => {
-    const rent = await create({ deadline: "2027-01-01", repeat: "1m" });
-    await change(rent.id, { status: "finished" });
-    await change(rent.id, { status: "finished" });
-    const [next] = await openTasks();
-    await change(next.id, { status: "ongoing" });
-    await change(rent.id, { status: "open" });
-    await change(rent.id, { status: "finished" });
-    expect(await openTasks()).toEqual([]);
-    expect((await fetch(`${baseUrl}/${next.id}`)).status).toBe(200);
-  });
-
-  it("goes on when the owner deleted the next task and finishes again", async () => {
-    const rent = await create({ deadline: "2027-01-01", repeat: "1m" });
-    await change(rent.id, { status: "finished" });
-    const [next] = await openTasks();
-    await change(next.id, { status: "ongoing" });
-    await change(rent.id, { status: "open" });
-    await fetch(`${baseUrl}/${next.id}`, { method: "DELETE" });
-    await change(rent.id, { status: "finished" });
-    expect((await openTasks()).map((t) => t.deadline)).toEqual(["2027-02-01"]);
-  });
-
-  it("writes the next task first, so a failed write never ends the repetition", async () => {
-    const rent = await create({ deadline: "2027-01-01", repeat: "1m" });
-    // The finished task moves to a day whose file cannot be written.
-    fs.mkdirSync(path.join(root, "journal", "2026"), { recursive: true });
-    fs.mkdirSync(dayFile("2026-12-01"));
-    const res = await fetch(`${baseUrl}/${rent.id}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status: "finished", date: "2026-12-01" }),
+    await onDay("2027-03-01");
+    const [february, march] = await allTasks();
+    expect(february).toMatchObject({
+      id: rent.id,
+      status: "open",
+      repeat: null,
     });
-    expect(res.status).toBe(500);
-    const text = fs.readFileSync(dayFile(TODAY), "utf-8");
-    expect(text).toContain("deadline=2027-01-01");
-    expect(text).toContain("deadline=2027-02-01");
-  });
-
-  it("finishes and moves a task in one change", async () => {
-    const rent = await create({
-      date: "2026-12-20",
-      deadline: "2027-01-01",
+    expect(march).toMatchObject({
+      date: "2027-03-01",
+      status: "open",
+      content: "Pay rent",
+      deadline: "2027-03-01",
+      follow_up: "2027-02-27",
+      priority: "high",
+      complexity: "low",
       repeat: "1m",
     });
-    await change(rent.id, { status: "finished", date: TODAY });
-    const all = (await (
-      await fetch(`${baseUrl}?date=${TODAY}`)
-    ).json()) as Entry[];
-    expect(all.map((t) => t.status).sort()).toEqual(["finished", "open"]);
+  });
+
+  it("adds nothing at a finish, and the next task on its date", async () => {
+    const rent = await create({ deadline: TODAY, repeat: "1m" });
+    const finished = await change(rent.id, { status: "finished" });
+    expect(finished).toMatchObject({ status: "finished", repeat: "1m" });
+    expect(await openTasks()).toEqual([]);
+    await onDay("2027-02-05");
+    expect((await openTasks()).map((t) => t.deadline)).toEqual(["2027-02-05"]);
+  });
+
+  it("adds each date that passed while OrgMe was off, once", async () => {
+    await create({ deadline: TODAY, repeat: "1m" });
+    await onDay("2027-04-20");
+    await onDay("2027-04-20");
+    await onDay("2027-04-21");
+    expect(await deadlines()).toEqual([
+      TODAY,
+      "2027-02-05",
+      "2027-03-05",
+      "2027-04-05",
+    ]);
+  });
+
+  it("adds the past dates of a new task at once", async () => {
+    const created = await create({ deadline: "2026-11-01", repeat: "1m" });
+    expect(created.repeat).toBe("1m");
+    expect(await deadlines()).toEqual([
+      "2026-11-01",
+      "2026-12-01",
+      "2027-01-01",
+    ]);
+  });
+
+  it("adds the newest 31 dates at most", async () => {
+    await create({ deadline: "2017-01-05", repeat: "1d" });
+    const all = await deadlines();
+    expect(all).toHaveLength(32);
+    expect(all.at(1)).toBe("2026-12-06");
+    expect(all.at(-1)).toBe(TODAY);
+  });
+
+  it("keeps people and topics, and empties the checklist", async () => {
+    const anna = path.join(root, "entities", "anna.md");
+    const { writeEntityFile } = await import("./markdown.ts");
+    const { indexEntityFile } = await import("./indexer.ts");
+    writeEntityFile(anna, {
+      id: "anna",
+      type: "person",
+      name: "Anna",
+      created: TODAY,
+    });
+    indexEntityFile(anna);
+    await create({
+      content: "Call @Anna\n- [x] ask\n- [ ] note",
+      assigneeIds: ["anna"],
+      mentionIds: ["anna"],
+      repeat: "1w",
+    });
+    await onDay("2027-01-12");
+    const next = (await allTasks())[1];
+    expect(next.content).toBe("Call @Anna\n- [ ] ask\n- [ ] note");
+    expect(next.entities.map((e) => e.role).sort()).toEqual([
+      "assignee",
+      "mention",
+    ]);
+  });
+
+  it("stands in one day file with the older task", async () => {
+    await create({ date: "2027-01-12", deadline: TODAY, repeat: "1w" });
+    await onDay("2027-01-12");
+    expect(await deadlines()).toEqual([TODAY, "2027-01-12"]);
+  });
+
+  it("writes no second task after a stop between the two writes", async () => {
+    await create({ deadline: TODAY, repeat: "1w" });
+    const before = fs.readFileSync(dayFile(TODAY), "utf-8");
+    await onDay("2027-01-12");
+    // The next task is on disk, and the older one still holds the rule.
+    fs.writeFileSync(dayFile(TODAY), before);
+    const { indexJournalFile } = await import("./indexer.ts");
+    indexJournalFile(dayFile(TODAY));
+    await onDay("2027-01-13");
+    expect((await allTasks()).map((t) => [t.deadline, t.repeat])).toEqual([
+      [TODAY, null],
+      ["2027-01-12", "1w"],
+    ]);
+  });
+
+  it("tries again after a day file could not be written, and adds the others", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    await create({ content: "trash", deadline: TODAY, repeat: "1w" });
+    await create({ content: "plants", deadline: TODAY, repeat: "8d" });
+    fs.mkdirSync(dayFile("2027-01-12"), { recursive: true });
+    await onDay("2027-01-13");
+    expect(await deadlines()).toEqual([TODAY, TODAY, "2027-01-13"]);
+    expect(log).toHaveBeenCalledTimes(1);
+    expect(String(log.mock.calls[0])).not.toContain("trash");
+
+    fs.rmdirSync(dayFile("2027-01-12"));
+    await onDay("2027-01-14");
+    expect(await deadlines()).toContain("2027-01-12");
+  });
+
+  it("ends when the owner deletes the task that holds the rule", async () => {
+    const rent = await create({ deadline: TODAY, repeat: "1m" });
+    await fetch(`${baseUrl}/${rent.id}`, { method: "DELETE" });
+    await onDay("2027-03-01");
+    expect(await deadlines()).toEqual([]);
+  });
+
+  it("starts again from an older task after the next one was deleted", async () => {
+    const rent = await create({ deadline: TODAY, repeat: "1m" });
+    await onDay("2027-02-05");
+    const february = (await allTasks())[1];
+    await fetch(`${baseUrl}/${february.id}`, { method: "DELETE" });
+    await change(rent.id, { repeat: "1m" });
+    expect(await deadlines()).toEqual([TODAY, "2027-02-05"]);
+  });
+
+  it("looks at the start and at each new day", async () => {
+    await create({ deadline: TODAY, repeat: "1d" });
+    vi.useFakeTimers({
+      toFake: ["Date", "setInterval", "clearInterval"],
+      now: new Date("2027-01-06T23:58:30"),
+    });
+    const { startRepeatingTasks } = await import("./repeatingTask.ts");
+    const timer = startRepeatingTasks();
+    expect(store.queryEntries({ type: "task" })).toHaveLength(2);
+    vi.advanceTimersByTime(60_000);
+    expect(store.queryEntries({ type: "task" })).toHaveLength(2);
+    vi.advanceTimersByTime(60_000);
+    expect(store.queryEntries({ type: "task" })).toHaveLength(3);
+    clearInterval(timer);
   });
 
   it("gives a rule without a deadline the day of today", async () => {
@@ -215,9 +260,9 @@ describe("repeating tasks", () => {
   });
 
   it("keeps the wanted day when the same deadline is saved again", async () => {
-    const task = await create({ deadline: "2027-01-31", repeat: "1m" });
-    await change(task.id, { status: "finished" });
-    const [february] = await openTasks();
+    await create({ deadline: "2027-01-31", repeat: "1m" });
+    await onDay("2027-02-28");
+    const february = (await allTasks())[1];
     expect(february).toMatchObject({ deadline: "2027-02-28", repeat: "1m@31" });
     const same = { deadline: "2027-02-28", repeat: "1m" };
     expect(await change(february.id, same)).toMatchObject({ repeat: "1m@31" });
@@ -259,13 +304,6 @@ describe("repeating tasks", () => {
     indexJournalFile(file);
   }
 
-  it("creates no next task for a finish by hand", async () => {
-    const task = await create({ deadline: TODAY, repeat: "1m" });
-    await editByHand("status=open", "status=finished");
-    expect(store.getEntry(task.id)?.status).toBe("finished");
-    expect(await openTasks()).toEqual([]);
-  });
-
   it("keeps a hand-written rule on a note, which does not repeat", async () => {
     const note = await create({ type: "note" });
     await editByHand("status=open", "repeat=1m status=open");
@@ -274,20 +312,27 @@ describe("repeating tasks", () => {
     expect(fs.readFileSync(dayFile(TODAY), "utf-8")).toContain("repeat=1m");
   });
 
-  it("refuses a finish with a hand-written deadline that is no date", async () => {
-    const task = await create({ deadline: TODAY, repeat: "1m" });
+  it("adds nothing for a hand-written deadline that is no date", async () => {
+    await create({ deadline: TODAY, repeat: "1m" });
     await editByHand(`deadline=${TODAY}`, "deadline=soon");
-    const res = await send("PUT", `/${task.id}`, { status: "finished" });
-    expect(res.status).toBe(400);
-    expect((await openTasks()).map((t) => t.id)).toEqual([task.id]);
+    await onDay("2027-03-01");
+    expect(await deadlines()).toEqual(["soon"]);
+  });
+
+  it("copies a hand-written follow-up that is no date", async () => {
+    await create({ deadline: TODAY, follow_up: TODAY, repeat: "1w" });
+    await editByHand(`follow_up=${TODAY}`, "follow_up=soon");
+    await onDay("2027-01-12");
+    expect((await allTasks())[1].follow_up).toBe("soon");
   });
 
   it("keeps a hand-written value that is no rule", async () => {
     const task = await create({ deadline: TODAY, repeat: "1m" });
     await editByHand("repeat=1m", "repeat=sometimes");
-    const finished = await change(task.id, { status: "finished" });
-    expect(finished.repeat).toBeNull();
-    expect(await openTasks()).toEqual([]);
+    const changed = await change(task.id, { priority: "high" });
+    expect(changed.repeat).toBeNull();
+    await onDay("2027-03-01");
+    expect(await deadlines()).toEqual([TODAY]);
     expect(fs.readFileSync(dayFile(TODAY), "utf-8")).toContain(
       "repeat=sometimes",
     );
