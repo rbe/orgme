@@ -41,13 +41,13 @@ OrgMe is this repository, `rbe/orgme`. Finance was a module of OrgMe until 2026-
 
 | Subsystem     | Repository        | Language          | Port in the pod | Port alone | UI package in OrgMe     | Jobs                        | Optional routes  |
 | ------------- | ----------------- | ----------------- | --------------- | ---------- | ----------------------- | --------------------------- | ---------------- |
-| `bookmarks`   | `rbe/bookmarks`   | Node, React       | 4173            | 8445       | `bookmarks/ui` v4.1.0   | none                        | none             |
+| `bookmarks`   | `rbe/bookmarks`   | Node, React       | 4173            | 8445       | `bookmarks/ui` v4.2.0   | none                        | none             |
 | `foodie`      | `rbe/foodie`      | Node, React       | 4174            | 8446       | `foodie/ui` v2.1.1      | question to the AI          | none             |
 | `erechnung`   | `rbe/erechnung`   | Java              | 8082            | 8449       | `erechnung/ui` v1.6.1   | none                        | none             |
-| `finance`     | `rbe/finance`     | Node, React       | 4176            | 8452       | `@rbe/finance/ui` v0.1.1 | none                       | none             |
+| `finance`     | `rbe/finance`     | Node, React       | 4176            | 8452       | `@rbe/finance/ui` v0.2.0 | none                       | none             |
 | `odisee`      | `rbe/odisee`      | Grails, Groovy    | 8080            | 8448       | none, API only          | document generation         | none             |
 | `reelbox`     | `rbe/reelbox`     | Python, yt-dlp    | 8787            | 8450       | `reelbox/ui` v1.10.0    | download, sync, transcribe, model | search, timeline, export |
-| `emailtodisk` | `rbe/emailtodisk` | Python (`corpus`) | 8447            | 8447       | `emailtodisk/ui` v0.12.0 | import, not in the pod      | import           |
+| `emailtodisk` | `rbe/emailtodisk` | Python (`corpus`) | 8447            | 8447       | `emailtodisk/ui` v0.16.0 | import, not in the pod      | import           |
 
 The port in the pod comes from rule 8 of the contract (`SUBSYSTEM_PORTS` in `src/contract.ts`). The port alone comes from the Makefile or the server code of each repository. OrgMe itself uses port 8443 in its image, published as `https://127.0.0.1:8444`.
 

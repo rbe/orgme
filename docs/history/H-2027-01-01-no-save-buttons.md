@@ -35,6 +35,7 @@ The owner was asked whether the save buttons on the other OrgMe pages should go 
 - r-node: TypeScript. `@rbe/orgme-ui` goes to v0.3.0, and no dependency is new.
 - The editor of an entry is now `EntryEditor.tsx`. `EntryCard.tsx` shows the entry.
 - The note editor reports a text only when the owner changed it. To open a note alone writes nothing, also when the editor writes the same text in another form.
+- The apps come with bookmarks v4.2.0, finance v0.2.0, and emailtodisk v0.16.0. The version of OrgMe is 0.15.0.
 - Decided: the PDF of a draft counts as current when it is not older than the invoice JSON. If wrong: the page asks for a PDF that is there already.
 
 ## Review
