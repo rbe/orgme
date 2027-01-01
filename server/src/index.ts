@@ -13,6 +13,8 @@ import { entitiesRouter } from "./entities/routes.ts";
 import { entriesRouter } from "./journal/routes.ts";
 import { searchRouter } from "./search/routes.ts";
 import { calendarRouter } from "./calendar/routes.ts";
+import { settingsFolder } from "./calendar/icloud/loginFile.ts";
+import { createICloudRouter } from "./calendar/icloud/routes.ts";
 import { aiRouter } from "./ai/routes.ts";
 import { aiServiceRouter } from "./ai/aiServiceRoutes.ts";
 import { agentRouter, closeMCPCache } from "./ai/agentRoutes.ts";
@@ -50,6 +52,8 @@ app.use("/api/settings", settingsRouter);
 app.use("/api/entities", entitiesRouter);
 app.use("/api/entries", entriesRouter);
 app.use("/api/search", searchRouter);
+// Only the buttons of the owner reach iCloud (ADR-2027-01-01-rs6).
+app.use("/api/calendar/icloud", createICloudRouter());
 app.use("/api/calendar", calendarRouter);
 app.use("/api/ai", aiRouter);
 app.use("/api/ai", agentRouter);
@@ -81,6 +85,7 @@ function onListen() {
     : `http://localhost:${PORT}`;
   console.log(`App at ${url}`);
   console.log(`Data: ${dataDir}`);
+  console.log(`Settings: ${settingsFolder()}`);
   console.log(`Access tokens: ${path.join(dataDir, ACCESS_DIR_NAME)}`);
 }
 

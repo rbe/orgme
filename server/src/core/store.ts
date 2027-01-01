@@ -47,6 +47,9 @@ export interface EntryRow {
   deadline: string | null;
   follow_up: string | null;
   repeat: string | null;
+  duration: string | null;
+  last_day: string | null;
+  location: string | null;
   deleted: number; // 0 | 1
   created_at: string;
   updated_at: string;
@@ -427,7 +430,14 @@ export class Store {
     const deletedFilter = opts.deleted ?? 0;
     rows = rows.filter((e) => e.deleted === deletedFilter);
 
-    if (opts.date) rows = rows.filter((e) => e.date === opts.date);
+    const { date } = opts;
+    // An event of more days is an entry of each of them.
+    if (date)
+      rows = rows.filter(
+        (e) =>
+          e.date === date ||
+          (!!e.last_day && e.date < date && date <= e.last_day),
+      );
     if (opts.deadline) rows = rows.filter((e) => e.deadline === opts.deadline);
     const { dueUntil, followUpUntil } = opts;
     if (dueUntil)
@@ -561,7 +571,9 @@ export class Store {
     return this.data.entries.filter((e) => {
       if (e.deleted) return false;
       return (
-        (e.type === "event" && e.date >= start && e.date <= end) ||
+        (e.type === "event" &&
+          e.date <= end &&
+          (e.last_day ?? e.date) >= start) ||
         (!!e.deadline && e.deadline >= start && e.deadline <= end) ||
         (!!e.follow_up && e.follow_up >= start && e.follow_up <= end)
       );

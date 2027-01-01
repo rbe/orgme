@@ -13,13 +13,21 @@ import {
   monthStr,
   todayStr,
 } from "../../../../shared/src/journal/journalDates.ts";
+import type { ICloudDate } from "../../../../shared/src/calendar/icloudTypes.ts";
+import {
+  ICloudDateRow,
+  ICloudDatesFailed,
+} from "../components/ICloudDateRow.tsx";
+import { ICloudSync } from "../components/ICloudSync.tsx";
 import { MonthGrid } from "../components/MonthGrid.tsx";
 import { DAY_TEXTS } from "../lib/dayTexts.ts";
 import {
   calendarDay,
+  datesOn,
   offsetMonth,
   type CalendarDay,
 } from "../lib/monthDays.ts";
+import { useICloudDates } from "../lib/useICloudDates.ts";
 
 /** The dates of a month key (`YYYY-MM`). */
 function monthDates(month: string): string[] {
@@ -69,9 +77,13 @@ function MonthSwitch({
 
 function DayEntries({
   day,
+  dates,
+  datesArrived,
   isLoading,
 }: {
   day: CalendarDay;
+  dates: ICloudDate[];
+  datesArrived: boolean;
   isLoading: boolean;
 }) {
   const t = useTexts(DAY_TEXTS);
@@ -82,12 +94,17 @@ function DayEntries({
       <h2 className="ui-section-title">{title}</h2>
       {isLoading ? (
         <p role="status">{t("loading")}</p>
-      ) : day.entries.length === 0 ? (
-        <EmptyState>{t("nothingHere")}</EmptyState>
+      ) : day.entries.length === 0 && dates.length === 0 ? (
+        datesArrived && <EmptyState>{t("nothingHere")}</EmptyState>
       ) : (
-        day.entries.map((e) => (
-          <EntryCard key={e.id} entry={e as never} showDate />
-        ))
+        <>
+          {dates.map((d, i) => (
+            <ICloudDateRow key={i} date={d} />
+          ))}
+          {day.entries.map((e) => (
+            <EntryCard key={e.id} entry={e as never} showDate />
+          ))}
+        </>
       )}
     </section>
   );
@@ -102,12 +119,20 @@ function CalendarPage() {
     queryFn: () => api.calendar(month),
   });
 
-  const days = monthDates(month).map((date) => calendarDay(date, data ?? []));
+  const keys = monthDates(month);
+  const icloud = useICloudDates(keys[0], keys[keys.length - 1]);
+  const { dates } = icloud;
+  const days = keys.map((date) => calendarDay(date, data ?? [], dates));
   const today = todayStr();
   const shown =
     days.find((d) => d.date === selected) ??
     days.find((d) => d.date === today) ??
     days[0];
+
+  function reload() {
+    void refetch();
+    void icloud.refetch();
+  }
 
   function showMonth(next: string) {
     setMonth(next);
@@ -117,9 +142,11 @@ function CalendarPage() {
   return (
     <div className="cal-page design-view-fill">
       <PageHead title={t("calendar")} />
+      <ICloudSync />
       <MonthSwitch month={month} onChange={showMonth} />
+      {icloud.failed && <ICloudDatesFailed />}
       {isError && !data ? (
-        <ErrorState retryLabel={t("reload")} onRetry={() => void refetch()}>
+        <ErrorState retryLabel={t("reload")} onRetry={reload}>
           {t("failed")}
         </ErrorState>
       ) : (
@@ -129,7 +156,12 @@ function CalendarPage() {
             shownDate={shown.date}
             onSelect={setSelected}
           />
-          <DayEntries day={shown} isLoading={!data} />
+          <DayEntries
+            day={shown}
+            dates={datesOn(shown.date, dates)}
+            datesArrived={icloud.arrived}
+            isLoading={!data}
+          />
         </div>
       )}
     </div>

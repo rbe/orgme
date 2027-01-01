@@ -32,6 +32,14 @@ import {
 import { NoteAgentChat } from "../../ai/components/NoteAgentChat.tsx";
 import { NoteEditor, type NoteEditorHandle } from "./NoteEditor/index.tsx";
 import { RepeatSelect } from "./RepeatSelect.tsx";
+import {
+  EventEditFields,
+  EventMeta,
+  eventChanges,
+  eventDraftOf,
+  eventErrors,
+  type EventErrors,
+} from "./EventFields.tsx";
 import { MarkdownDisplay } from "./NoteEditor/MarkdownDisplay.tsx";
 import { useLanguage, useTexts } from "../../core/lib/language.ts";
 import { ENTRY_CARD_TEXTS } from "../lib/entryCardTexts.ts";
@@ -64,6 +72,13 @@ const TYPE_CYCLE: EntryType[] = ["note", "task", "event"];
 
 const PRIORITY_CYCLE: (Priority | null)[] = [null, "high", "medium", "low"];
 const COMPLEXITY_CYCLE: (Complexity | null)[] = [null, "low", "medium", "high"];
+
+/** True when a field that the editor writes differs from the opened entry. */
+function changedSince(opened: Entry, entry: Entry): boolean {
+  return (["content", "date", "time", "duration"] as const).some(
+    (field) => opened[field] !== entry[field],
+  );
+}
 
 function levelBtnClass(v: string | null): string {
   if (v === "high") return "ec-lvl ec-lvl--high";
@@ -102,8 +117,14 @@ export function EntryCard({
   });
 
   const [editing, setEditing] = useState(false);
+  // The entry as the editor opened it. A change counts against this.
+  const [opened, setOpened] = useState(entry);
+  const [fieldErrors, setFieldErrors] = useState<EventErrors>({});
+  const timeRef = useRef<HTMLInputElement>(null);
+  const lengthRef = useRef<HTMLInputElement>(null);
   const [editContent, setEditContent] = useState(entry.content);
   const [editDate, setEditDate] = useState(entry.date);
+  const [eventDraft, setEventDraft] = useState(() => eventDraftOf(entry));
   const [editingField, setEditingField] = useState<
     "deadline" | "follow_up" | null
   >(null);
@@ -118,8 +139,11 @@ export function EntryCard({
   const clearingFieldRef = useRef<"deadline" | "follow_up" | null>(null);
 
   function openEdit() {
+    setOpened(entry);
+    setFieldErrors({});
     setEditContent(entry.content);
     setEditDate(entry.date);
+    setEventDraft(eventDraftOf(entry));
     setEditing(true);
   }
   function cancelEdit() {
@@ -143,6 +167,8 @@ export function EntryCard({
       setEditing(false);
       setEditingField(null);
     },
+    // A sync can have changed the entry. The editor then says so.
+    onError: () => qc.invalidateQueries({ queryKey: ["entries"] }),
   });
 
   const deleteMutation = useMutation({
@@ -154,11 +180,42 @@ export function EntryCard({
     },
   });
 
+  // While a save runs, a refetch can already show what it stored.
+  const stale =
+    editing && !updateMutation.isPending && changedSince(opened, entry);
+
+  function saveEdit(markdown: string) {
+    setEditContent(markdown);
+    if (stale) return;
+    const isEvent = opened.type === "event";
+    const errors = isEvent
+      ? eventErrors(opened, eventDraft, {
+          time: !!timeRef.current?.validity.badInput,
+          length: !!lengthRef.current?.validity.badInput,
+        })
+      : {};
+    setFieldErrors(errors);
+    if (errors.time || errors.length) return;
+    const changes: Parameters<typeof api.entries.update>[1] = {
+      ...(markdown !== opened.content && { content: markdown }),
+      ...(editDate !== opened.date && { date: editDate }),
+      ...(isEvent && eventChanges(opened, eventDraft)),
+    };
+    if (Object.keys(changes).length === 0) cancelEdit();
+    else {
+      const { content, date, time, duration } = opened;
+      const base = { content, date, time, duration };
+      updateMutation.mutate({ ...changes, opened: base });
+    }
+  }
+
   const previewType = useMemo(() => {
+    // Only the type button ends an event (ADR-2027-01-01-rs6 rule 3).
+    if (entry.type === "event") return "event";
     const detected = detectType(editContent);
     // The server keeps a repeating task a task without a marker in its text.
     return detected === "note" && entry.repeat ? "task" : detected;
-  }, [editContent, entry.repeat]);
+  }, [editContent, entry.repeat, entry.type]);
   const typeWillChange = editing && previewType !== entry.type;
   const isFinished = entry.status === "finished";
   const isOverdue =
@@ -252,17 +309,15 @@ export function EntryCard({
                 key={entry.id}
                 ref={editorRef}
                 initialContent={editContent}
-                onSave={(markdown) => {
-                  const payload: Parameters<typeof api.entries.update>[1] = {
-                    content: markdown,
-                  };
-                  if (editDate !== entry.date) payload.date = editDate;
-                  updateMutation.mutate(payload);
-                  setEditContent(markdown);
-                }}
+                onSave={saveEdit}
                 onCancel={cancelEdit}
                 onContentChange={(md: string) => setEditContent(md)}
               />
+              {stale && (
+                <p className="ec-field-error" role="alert">
+                  {t("changedMeanwhile")}
+                </p>
+              )}
               {typeWillChange && (
                 <p className="ec-warn-type">
                   ↳ {t("typeWillChange", { type: t(previewType) })}
@@ -290,6 +345,19 @@ export function EntryCard({
                     onChange={(e) => setEditDate(e.target.value)}
                     className="ec-date-inp"
                   />
+                  {opened.type === "event" && (
+                    <EventEditFields
+                      entry={opened}
+                      draft={eventDraft}
+                      errors={fieldErrors}
+                      timeRef={timeRef}
+                      lengthRef={lengthRef}
+                      onChange={(draft) => {
+                        setEventDraft(draft);
+                        setFieldErrors({});
+                      }}
+                    />
+                  )}
                   <button
                     type="button"
                     onClick={() => {
@@ -371,9 +439,7 @@ export function EntryCard({
                 {formatDate(entry.date, language)}
               </span>
             )}
-            {entry.type === "event" && entry.time && (
-              <span className="ec-meta-time">{entry.time}</span>
-            )}
+            {entry.type === "event" && <EventMeta entry={entry} />}
 
             {assignees.map((e) => (
               <EntityBadge key={e.id + "a"} entity={e} prefix="@" />

@@ -119,7 +119,13 @@ endif
 API_PORT ?= 8765
 API_HOST_PORT ?= 8765
 PREVIEW_PORT ?= 4173
-DEV_DATA_ARGS = -e ORGME_HOST=0.0.0.0 -v "$(DATA_PATH)":/data:Z -e $(DATA_ENV)=/data
+# SETTINGS_PATH holds the login of iCloud, outside the data root
+# (ADR-2027-01-01-rs6). The label z is shared, because each container of OrgMe
+# mounts it. --tz=local: see RUN_ARGS.
+SETTINGS_PATH = $${ORGME_SETTINGS_DIR:-$${XDG_CONFIG_HOME:-$$HOME/.config}/orgme}
+SETTINGS_MOUNT = -e ORGME_SETTINGS_DIR=/settings -v "$(SETTINGS_PATH):/settings:z"
+SETTINGS_PREPARE = mkdir -p "$(SETTINGS_PATH)" && chmod 700 "$(SETTINGS_PATH)"
+DEV_DATA_ARGS = --tz=local -e ORGME_HOST=0.0.0.0 -v "$(DATA_PATH)":/data:Z -e $(DATA_ENV)=/data $(SETTINGS_MOUNT)
 # make dev is the shared target dev of r-node (node.mk). It runs the API and
 # Vite in one container and publishes DEV_PORT and the API port.
 DEV_SERVER = 1
@@ -218,7 +224,7 @@ SUBSYSTEM_DATA_ENV ?= ORGME_SUBSYSTEM_DIR
 ARGS ?=
 RUN_IMAGE = 1
 HOST_PORT = $(RUN_HOST_PORT)
-RUN_PREPARE = $(REELBOX_DOWNLOADS_CMD) >/dev/null || exit 1; mkdir -p "$(DATA_PATH)" "$(AI_DATA_DIR)/clients/orgme" $(foreach app,$(AI_SUBSYSTEMS),"$(AI_DATA_DIR)/clients/$(app)") && chmod 700 "$(AI_DATA_DIR)" && $(PRINT_SIGN_IN_LINK)
+RUN_PREPARE = $(REELBOX_DOWNLOADS_CMD) >/dev/null || exit 1; mkdir -p "$(DATA_PATH)" "$(AI_DATA_DIR)/clients/orgme" $(foreach app,$(AI_SUBSYSTEMS),"$(AI_DATA_DIR)/clients/$(app)") && chmod 700 "$(AI_DATA_DIR)" && $(SETTINGS_PREPARE) && $(PRINT_SIGN_IN_LINK)
 # The sign-in link (ADR-0004 decision 12). make run prints it before OrgMe
 # starts, because RUN_PREPARE is the step that container.mk offers. make sign-in
 # prints a new one from the running container.
@@ -231,7 +237,7 @@ AI_DATA_DIR ?= $${XDG_STATE_HOME:-$$HOME/.local/state}/orgme-ai/$(POD)
 # folder, read only (ADR-0025 decision 15).
 AI_SUBSYSTEMS = ernaehrung emailtodisk
 AI_MAC_ENV = $(if $(filter Darwin,$(shell uname -s)),-e ORGME_PODMAN_MACHINE=1)
-RUN_ARGS = --tz=local -e ORGME_HOST=0.0.0.0 -e ORGME_HTTPS=1 -e ORGME_AI_CLIENT_DIR=/ai-client -v "$(AI_DATA_DIR)/clients/orgme:/ai-client:ro,z" -e $(DATA_ENV)=/app/data -v "$(DATA_PATH):/app/data:Z"
+RUN_ARGS = --tz=local -e ORGME_HOST=0.0.0.0 -e ORGME_HTTPS=1 -e ORGME_AI_CLIENT_DIR=/ai-client -v "$(AI_DATA_DIR)/clients/orgme:/ai-client:ro,z" -e $(DATA_ENV)=/app/data -v "$(DATA_PATH):/app/data:Z" $(SETTINGS_MOUNT)
 POD_MEMBERS_CMD = plan=$$(podman run --rm --quiet --entrypoint node -e $(DATA_ENV)=/app/data -v "$(DATA_PATH):/app/data:ro,Z" "$(LOCAL_IMAGE)" dist/pod-plan.cjs) || exit 1; echo "ai $(AI_IMAGE)"; printf '%s\n' "$$plan" | while read -r name port; do if [ -n "$$name" ]; then echo "$$name $(SUBSYSTEM_IMAGE_PREFIX)$$name:$(SUBSYSTEM_IMAGE_TAG)"; fi; done
 POD_MEMBER_PREPARE = if [ "$$name" = ai ]; then \
 	  mkdir -p "$(AI_SETTINGS_DIR)" && chmod 700 "$(AI_SETTINGS_DIR)" || exit 1; \
@@ -256,10 +262,11 @@ POD_MEMBER_ARGS = --tz=local -e $(SUBSYSTEM_DATA_ENV)=/data "$$@"
 # and the subsystems) are not part of the launcher: only make run starts them.
 INSTALL_LAUNCHER = 1
 LAUNCH_DATA = -e $(DATA_ENV)=/app/data -v "$$(d=$${$(DATA_ENV):-$$HOME/Documents/OrgMe}; mkdir -p "$$d"; printf '%s' "$$d"):/app/data:Z"
+LAUNCH_SETTINGS = -e ORGME_SETTINGS_DIR=/settings -v "$$(d=$(SETTINGS_PATH); mkdir -p "$$d"; chmod 700 "$$d"; printf '%s' "$$d"):/settings:z"
 # The launcher prints the sign-in link first. An older image has no such program and
 # needs no sign-in, so the launcher goes on. $$image is a variable of its script.
 LAUNCH_PREPARE = podman run --rm --quiet --entrypoint node $(LAUNCH_DATA) "$$image" dist/sign-in-link.cjs "$(SIGN_IN_ADDRESS)" || printf "%s\n" "$(NAME): no sign-in link. Print one with make sign-in when OrgMe runs." >&2
-LAUNCH_ARGS = --tz=local -e ORGME_HOST=0.0.0.0 -e ORGME_HTTPS=1 $(LAUNCH_DATA)
+LAUNCH_ARGS = --tz=local -e ORGME_HOST=0.0.0.0 -e ORGME_HTTPS=1 $(LAUNCH_DATA) $(LAUNCH_SETTINGS)
 
 # After a push to the default branch passed, the CI job release-tag tags the
 # version of this file, if it is higher than the newest v* tag.
@@ -284,6 +291,7 @@ dev: data-folder
 
 data-folder:
 	@mkdir -p "$(DATA_PATH)"
+	@$(SETTINGS_PREPARE)
 
 preview: ensure-deps data-folder ## Vite production build, then serve it at http://127.0.0.1:8173
 	@echo "Serving preview at http://127.0.0.1:$(PREVIEW_HOST_PORT)…"

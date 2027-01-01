@@ -17,6 +17,7 @@
 @import "./fragments/orgme-subsystems.css";
 @import "./fragments/orgme-timeline.css";
 @import "./fragments/orgme-calendar.css";
+@import "./fragments/orgme-icloud.css";
 @import "./fragments/orgme-layout.css";
 @import "./fragments/orgme-entity-badge.css";
 @import "./fragments/orgme-entry-card.css";

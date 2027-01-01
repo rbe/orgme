@@ -112,6 +112,8 @@ The data folder of each subsystem holds a file `token` with mode `0600` and a fo
 
 The settings of the AI and the keys are not in the data root. They are in `~/.config/orgme-ai`, which only the AI service mounts. The TLS key of the service, and one token and the certificate for each app, are in `~/.local/state/orgme-ai/orgme-pod`. OrgMe mounts only `clients/orgme` of that folder, `ernaehrung` only `clients/ernaehrung`, and `emailtodisk` only `clients/emailtodisk`, each read only. The service writes them again when they are missing, so they need no backup.
 
+The login of iCloud is not in the data root either. It is in `~/.config/orgme`, which only OrgMe mounts. `calendar/icloud.json` in the data root holds the state of the calendar sync, and `calendar/icloud-dates.json` a copy of the dates that OrgMe only shows ([ADR-2027-01-01-rs6](adr/ADR-2027-01-01-rs6.md)).
+
 `subsystems.json` looks like this: `{ "subsystems": [{ "name": "dashboard" }, { "name": "reelbox" }] }`. An entry may add `url`, an `https` address on a loopback host. The OrgMe server reads the file at each request, so a change needs no restart. A missing file is an empty list.
 
 ## The contract

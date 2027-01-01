@@ -687,3 +687,68 @@ describe("GET /api/entries with a limit for finished tasks only", () => {
     },
   );
 });
+
+// id: ADR-2027-01-01-rs6
+describe("the length of an event", () => {
+  let tmpDir: string;
+  let stop: () => void;
+  let baseUrl: string;
+
+  beforeEach(async () => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "orgme-length-"));
+    fs.mkdirSync(path.join(tmpDir, "journal"), { recursive: true });
+    ({ stop, baseUrl } = await startJournalServer(tmpDir));
+  });
+
+  afterEach(() => {
+    stop();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  async function send(method: string, url: string, body: object) {
+    const res = await fetch(`${baseUrl}/api/entries${url}`, {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const answer = (await res.json()) as Record<string, string | null>;
+    return { status: res.status, answer };
+  }
+
+  const day = "2031-03-10";
+
+  it("is one day for an event on another day without a time", async () => {
+    const body = { content: "Urlaub", type: "event", date: day };
+    const { answer } = await send("POST", "", body);
+    expect(answer).toMatchObject({ duration: "1d", last_day: null });
+  });
+
+  it("puts an event on each of its days", async () => {
+    const body = { content: "Urlaub", type: "event", date: day };
+    await send("POST", "", { ...body, duration: "3d" });
+    const found = async (date: string) => {
+      const res = await fetch(`${baseUrl}/api/entries?date=${date}`);
+      return ((await res.json()) as unknown[]).length;
+    };
+    const days = ["2031-03-09", day, "2031-03-12", "2031-03-13"];
+    expect(await Promise.all(days.map(found))).toEqual([0, 1, 1, 0]);
+  });
+
+  it("refuses another form, and a length of a note", async () => {
+    const event = { content: "Kino", type: "event", date: day };
+    const wrong = await send("POST", "", { ...event, duration: "2h" });
+    expect(wrong.status).toBe(400);
+    expect(wrong.answer.error).toContain("90m");
+    const note = { ...event, type: "note", duration: "90m" };
+    expect((await send("POST", "", note)).status).toBe(400);
+  });
+
+  it("changes with the time, and an edit of the text keeps the event", async () => {
+    const event = { content: "Kino", type: "event", date: day, time: "20:00" };
+    const { answer } = await send("POST", "", event);
+    const more = { time: "19:30", duration: "120m" };
+    await send("PUT", `/${answer.id}`, more);
+    const edited = await send("PUT", `/${answer.id}`, { content: "[ ] Kino" });
+    expect(edited.answer).toMatchObject({ ...more, type: "event" });
+  });
+});
