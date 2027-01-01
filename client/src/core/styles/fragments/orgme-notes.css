@@ -1,0 +1,126 @@
+/* „Notizen“ (ADR-0026 decision 9: only variables of the design package). */
+.notes-page {
+  max-width: 48rem;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.notes-topic {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.notes-topic > .ui-section-title {
+  margin: 0;
+}
+
+.notes-count {
+  font-weight: 400;
+}
+
+.note-card {
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+}
+
+.note-card--clickable {
+  cursor: pointer;
+}
+
+.note-card--clickable:hover {
+  border-color: var(--accent);
+}
+
+.note-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.note-card-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: -4px;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.note-card-toggle:hover {
+  color: var(--fg);
+}
+
+.note-card-tools {
+  display: flex;
+  gap: 4px;
+}
+
+.note-card-tools .ui-btn[aria-pressed="true"] {
+  background: var(--accent-soft);
+}
+
+.note-card-body {
+  position: relative;
+  padding: 8px 12px;
+}
+
+.note-card-body .md-disp-ce > :first-child {
+  margin-top: 0;
+}
+
+.note-card-body .md-disp-ce > :last-child {
+  margin-bottom: 0;
+}
+
+.note-card-body--collapsed {
+  max-height: 7.5rem;
+  overflow: hidden;
+}
+
+.note-card-body--expanded {
+  max-height: 60vh;
+  overflow-y: auto;
+  cursor: text;
+}
+
+/* Only over the end of a note that is cut off. */
+.note-card-fade {
+  position: absolute;
+  inset: 5.5rem 0 auto;
+  height: 2rem;
+  background: linear-gradient(to top, var(--surface), transparent);
+  pointer-events: none;
+}
+
+.note-card-edit {
+  padding: 8px 12px 12px;
+}
+
+.note-card-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.note-card-agent {
+  padding: 0 12px;
+}
+
+@media (max-width: 700px) {
+  .note-card-toggle {
+    min-height: 40px;
+  }
+}

@@ -1,0 +1,51 @@
+/* „Heute“, on rbe/orgme-ui (ADR-0026). */
+
+.today-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  max-width: 1120px;
+}
+
+.today-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.today-count {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.today-captured {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.today-captured .today-stack {
+  margin-top: 8px;
+}
+
+.today-captured-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0;
+  background: none;
+  border: none;
+}
+
+.today-captured-toggle > svg {
+  transition: transform 0.15s ease;
+}
+
+.today-captured-toggle[aria-expanded="true"] > svg {
+  transform: rotate(90deg);
+}
+
+@media (max-width: 700px) {
+  .today-captured-toggle {
+    min-height: 40px;
+  }
+}

@@ -1,0 +1,594 @@
+/* EntryCard — OrgMe list rows */
+
+.ec-root {
+  position: relative;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-left-width: 3px;
+  border-left-color: var(--line);
+  border-radius: 0.75rem;
+  padding: 1.125rem 1.25rem;
+  transition:
+    box-shadow var(--duration-normal) var(--ease-out),
+    border-color var(--duration-normal) var(--ease-out),
+    opacity var(--duration-normal) var(--ease-out);
+  box-shadow: var(--shadow-xs);
+}
+
+.ec-root:hover {
+  box-shadow: var(--shadow-sm);
+}
+
+.ec-root--finished {
+  background: var(--bg);
+}
+
+.ec-root--overdue {
+  background: var(--bad-soft);
+}
+
+.ec-root:not(.ec-root--overdue):hover {
+  border-color: var(--line);
+}
+
+.ec-root--border-note {
+  border-left-color: var(--line);
+}
+
+.ec-root--border-task {
+  border-left-color: var(--side-i);
+}
+
+.ec-root--border-event {
+  border-left-color: var(--side-a);
+}
+
+.ec-root--border-overdue {
+  border-left-color: var(--bad);
+}
+
+.ec-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.ec-check {
+  margin-top: 0.125rem;
+  flex-shrink: 0;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 50%;
+  border: 2px solid var(--muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all var(--duration-normal) var(--ease-out);
+  cursor: pointer;
+  background: transparent;
+  padding: 0;
+  font-family: inherit;
+}
+
+.ec-check--done {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.ec-check--open:hover {
+  border-color: var(--accent);
+}
+
+.ec-check:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.ec-check-icon {
+  color: var(--surface);
+}
+
+.ec-type-btn {
+  margin-top: 0.125rem;
+  flex-shrink: 0;
+  padding: 0.125rem;
+  border: none;
+  background: transparent;
+  border-radius: 0.25rem;
+  cursor: pointer;
+  transition: opacity var(--duration-normal) var(--ease-out);
+  font-family: inherit;
+}
+
+.ec-type-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.ec-type-btn--note {
+  color: var(--muted);
+  opacity: 0.7;
+}
+
+.ec-type-btn--note:hover {
+  opacity: 1;
+}
+
+.ec-type-btn--task {
+  color: var(--side-i);
+  opacity: 0.8;
+}
+
+.ec-type-btn--task:hover {
+  opacity: 1;
+}
+
+.ec-type-btn--event {
+  color: var(--side-a);
+  opacity: 0.8;
+}
+
+.ec-type-btn--event:hover {
+  opacity: 1;
+}
+
+.ec-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.ec-warn-type {
+  margin: 0.25rem 0 0;
+  font-size: var(--text-xs);
+  color: var(--warn);
+}
+
+.ec-edit-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 0.5rem;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.ec-edit-left {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  flex-wrap: wrap;
+}
+
+.ec-lbl {
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+
+.ec-date-inp {
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+  border-radius: 0.25rem;
+  padding: 0.125rem 0.5rem;
+  font-size: var(--text-sm);
+  color: var(--fg);
+  font-family: inherit;
+  transition: border-color var(--duration-normal) var(--ease-out);
+}
+
+.ec-date-inp:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.ec-toggle-agent {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem 0.5rem;
+  font-size: var(--text-sm);
+  border-radius: 0.5rem;
+  border: 1px solid transparent;
+  cursor: pointer;
+  background: transparent;
+  color: var(--muted);
+  transition: color var(--duration-normal) var(--ease-out);
+  font-family: inherit;
+}
+
+.ec-toggle-agent:hover {
+  color: var(--fg);
+}
+
+.ec-toggle-agent--open {
+  background: color-mix(in srgb, var(--side-i) 12%, transparent);
+  color: var(--side-i);
+  border-color: color-mix(in srgb, var(--side-i) 30%, transparent);
+}
+
+.ec-toggle-agent:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.ec-edit-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.ec-btn-save {
+  padding: 0.25rem 0.75rem;
+  font-size: var(--text-sm);
+  background: var(--accent);
+  color: var(--surface);
+  border: none;
+  border-radius: 0.5rem;
+  cursor: pointer;
+  font-family: inherit;
+  font-weight: 500;
+  transition: background var(--duration-normal) var(--ease-out);
+}
+
+.ec-btn-save:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 92%, #000);
+}
+
+.ec-btn-save:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.ec-btn-save:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.ec-btn-ghost {
+  padding: 0.25rem 0.75rem;
+  font-size: var(--text-sm);
+  color: var(--muted);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  font-family: inherit;
+  transition: color var(--duration-normal) var(--ease-out);
+}
+
+.ec-btn-ghost:hover {
+  color: var(--fg);
+}
+
+.ec-excerpt {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.625;
+  color: var(--fg);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.ec-excerpt--done {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.ec-md {
+  cursor: text;
+  font-size: var(--text-sm);
+  line-height: 1.625;
+  overflow-y: auto;
+}
+
+.ec-md .md-disp-ce > :first-child {
+  margin-top: 0;
+}
+
+.ec-md .md-disp-ce > :last-child {
+  margin-bottom: 0;
+}
+
+.ec-md--expand {
+  min-height: 55vh;
+}
+
+.ec-md--collapse {
+  max-height: 50vh;
+}
+
+.ec-md--done {
+  text-decoration: line-through;
+}
+
+/* The theme of the editor sets a colour on each block. */
+.ec-md--done,
+.ec-md--done .md-disp-ce > * {
+  color: var(--muted);
+}
+
+.ec-fab {
+  margin-top: 0.125rem;
+  flex-shrink: 0;
+  padding: 0.25rem;
+  margin: -0.25rem;
+  color: var(--muted);
+  border: none;
+  border-radius: 0.25rem;
+  background: transparent;
+  cursor: pointer;
+  transition: all var(--duration-normal) var(--ease-out);
+  opacity: 0;
+  font-family: inherit;
+}
+
+.ec-root:hover .ec-fab,
+.ec-fab:focus-visible {
+  opacity: 1;
+}
+
+.ec-fab:hover {
+  color: var(--fg);
+}
+
+.ec-fab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.ec-strip {
+  margin-top: 0.75rem;
+  padding-top: 0.625rem;
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.ec-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: var(--text-sm);
+}
+
+.ec-meta-date,
+.ec-meta-time {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.ec-inp-sm {
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+  border-radius: 0.25rem;
+  padding: 0.125rem 0.375rem;
+  font-size: var(--text-sm);
+  color: var(--fg);
+  font-family: inherit;
+}
+
+.ec-inp-sm:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.ec-x-clear {
+  min-width: 1.5rem;
+  min-height: 1.5rem;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: inherit;
+  transition: color var(--duration-normal) var(--ease-out);
+}
+
+.ec-x-clear:hover {
+  color: var(--bad);
+}
+
+.ec-chip {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.125rem 0.375rem;
+  border-radius: 9999px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  cursor: pointer;
+  transition: all var(--duration-normal) var(--ease-out);
+  font-family: inherit;
+}
+
+.ec-chip:hover {
+  border-color: var(--muted);
+}
+
+.ec-chip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.ec-chip--overdue {
+  background: var(--bad-soft);
+  border-color: color-mix(in srgb, var(--bad) 30%, transparent);
+  color: var(--bad);
+}
+
+.ec-chip--follow {
+  color: var(--accent);
+}
+
+.ec-chip-add {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--muted);
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  font-size: var(--text-sm);
+  padding: 0;
+  transition: all var(--duration-normal) var(--ease-out);
+  opacity: 0;
+  font-family: inherit;
+}
+
+.ec-root:hover .ec-chip-add,
+.ec-chip-add:focus-visible {
+  opacity: 1;
+}
+
+.ec-chip-add:hover {
+  color: var(--fg);
+}
+
+.ec-chip-add:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 0.25rem;
+  opacity: 1;
+}
+
+.ec-rail {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-left: auto;
+}
+
+.ec-lvl {
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+  padding: 0.375rem;
+  transition: all var(--duration-normal) var(--ease-out);
+  border-radius: 0.25rem;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.ec-lvl:hover {
+  background: var(--bg);
+}
+
+/* The letter shows the level without the colour of the icon. */
+.ec-lvl-letter {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 0.75rem;
+  color: var(--fg);
+}
+
+.ec-lvl:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.ec-lvl--high {
+  color: var(--bad);
+}
+
+.ec-lvl--medium {
+  color: var(--warn);
+}
+
+.ec-lvl--low {
+  color: var(--ok);
+}
+
+.ec-lvl--empty {
+  color: var(--muted);
+  opacity: 0.7;
+}
+
+.ec-lvl--empty:hover {
+  opacity: 1;
+}
+
+.ec-del {
+  padding: 0.375rem;
+  color: var(--muted);
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  border-radius: 0.25rem;
+  transition: all var(--duration-normal) var(--ease-out);
+  opacity: 0;
+  font-family: inherit;
+}
+
+.ec-root:hover .ec-del,
+.ec-del:focus-visible {
+  opacity: 1;
+}
+
+.ec-del:hover {
+  color: var(--bad);
+}
+
+.ec-del:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ref highlights inside compact excerpt (dangerouslySetInnerHTML) */
+.ec-ref,
+.ec-ref-at {
+  color: var(--side-i);
+  font-weight: 500;
+}
+
+.ec-ref-hash {
+  color: var(--side-a);
+  font-weight: 500;
+}
+
+/* On the red ground, the topic colour alone is below 4.5:1. */
+.ec-root--overdue .ec-ref-hash,
+.ec-root--overdue .ne-sigil--hash {
+  color: color-mix(in srgb, var(--side-a) 75%, var(--fg));
+}
+
+.ec-flex {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.ec-icon-muted {
+  color: var(--muted);
+}
+
+/* Phone: 40 px to press, and 16 px in a field, below which mobile Safari zooms in. */
+@media (max-width: 700px) {
+  .ec-type-btn,
+  .ec-btn-save,
+  .ec-btn-ghost,
+  .ec-chip-add,
+  .ec-del,
+  .ec-inp-sm,
+  .ec-date-inp {
+    min-height: 40px;
+  }
+
+  .ec-del {
+    min-width: 40px;
+  }
+
+  .ec-inp-sm,
+  .ec-date-inp {
+    font-size: 16px;
+  }
+}

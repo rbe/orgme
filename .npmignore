@@ -1,0 +1,20 @@
+# The tarball is dist/server.cjs (package.json "files"), plus the files npm always packs.
+# This file replaces .gitignore, so dist/ stays packable. Instruction and private files stay out.
+.claude
+.cursor
+.github
+docs
+AGENTS.md
+CLAUDE.md
+.git
+.npm-cache
+data
+build
+bin
+node_modules
+image
+.env
+.env.*
+*.local.json
+*.tar
+*.tgz

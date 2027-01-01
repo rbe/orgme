@@ -1,0 +1,22 @@
+/* One entry in full, on the dialog of rbe/orgme-ui (ADR-0026). */
+
+.ui-modal.entry-modal {
+  width: min(896px, 100%);
+}
+
+.entry-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  position: sticky;
+  top: -20px;
+  z-index: 1;
+  margin: -20px 0 0;
+  padding: 12px 0;
+  background: var(--surface);
+}
+
+.entry-modal-head h2 {
+  margin: 0;
+}

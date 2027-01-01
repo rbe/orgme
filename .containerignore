@@ -1,0 +1,21 @@
+# Instruction and private files stay out of the image context.
+# The context is build/image-context: the Containerfile and dist/ only.
+.git
+.github
+.claude
+.cursor
+apm_modules/
+docs
+AGENTS.md
+CLAUDE.md
+node_modules
+.npm-cache
+dist
+build
+data
+image
+.env
+.env.*
+*.local.json
+*.tar
+**/*.tar

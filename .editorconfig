@@ -1,0 +1,31 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 2
+
+[{Makefile,Makefile.*,*.mk}]
+indent_style = unset
+indent_size = unset
+
+[*.md]
+indent_style = unset
+indent_size = unset
+
+# A formatter owns the layout of a Go, Java, or Python file.
+[{*.go,go.mod,go.sum,*.java,*.py}]
+indent_style = unset
+indent_size = unset
+
+# Test fixtures keep the bank exports' exact bytes: a byte-order mark and no
+# final newline are shapes the parsers must read (ADR-0003, ADR-0021, ADR-0023).
+[test/fixtures/**]
+charset = unset
+end_of_line = unset
+insert_final_newline = unset
+trim_trailing_whitespace = unset
+

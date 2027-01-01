@@ -1,0 +1,278 @@
+/*
+ * The shell: the sidebar, the header, the page, and the assistant. The look of
+ * a link, a group, and a chip comes from the design package. This file adds
+ * what the package does not have: icons, the narrow sidebar, and the header.
+ */
+.shell {
+  position: relative;
+  display: flex;
+  height: 100vh;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.shell-column {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.shell-content {
+  flex: 1;
+  overflow-y: auto;
+}
+
+/* ── Sidebar ─────────────────────────────────────────────────────── */
+.shell-nav {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 16px;
+  width: var(--rail-width);
+  padding: 12px 8px;
+  overflow: hidden auto;
+  background: var(--surface);
+  border-right: 1px solid var(--line);
+}
+
+.shell-nav--collapsed {
+  width: 50px;
+}
+
+.shell-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 2px;
+}
+
+.shell-brand-mark {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--r-sm);
+  background: var(--accent);
+  color: var(--surface);
+}
+
+.shell-nav .ui-nav,
+.shell-setup {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+}
+
+.shell-nav :is(.ui-nav, .shell-setup) svg {
+  flex-shrink: 0;
+}
+
+.shell-setup {
+  padding: 7px 8px;
+  border-radius: var(--r-sm);
+  background: var(--warn-soft);
+  color: var(--warn);
+  text-decoration: none;
+}
+
+.shell-nav-collapse {
+  width: 100%;
+  background: none;
+  border: 0;
+  text-align: left;
+}
+
+.shell-nav .shell-nav-collapse {
+  color: var(--muted);
+}
+
+/* The links keep their name in `aria-label` and in the tooltip. */
+.shell-nav--collapsed :is(.shell-nav-label, .ui-navgroup h2) {
+  display: none;
+}
+
+.shell-nav--collapsed .ui-navgroup + .ui-navgroup {
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+/* ── Header ──────────────────────────────────────────────────────── */
+.shell-header {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 8px;
+  padding: 8px 24px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+
+.shell-search {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.shell-search svg {
+  position: absolute;
+  top: 50%;
+  left: 10px;
+  color: var(--muted);
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.shell-search input {
+  width: 100%;
+  padding-left: 32px;
+}
+
+.shell-types {
+  margin: 0 8px;
+}
+
+.shell-icon-btn {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+}
+
+.shell .shell-icon-btn {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.shell .shell-icon-btn:hover {
+  background: var(--bg);
+  color: var(--fg);
+}
+
+/* ── Assistant (ADR-0007) ────────────────────────────────────────── */
+.assistant-panel {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  width: 24rem;
+  max-width: 45vw;
+  min-height: 0;
+  background: var(--surface);
+  border-left: 1px solid var(--line);
+}
+
+.assistant-panel-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.assistant-panel-title {
+  margin: 0;
+  font-size: 15px;
+}
+
+.assistant-panel-notice {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 8px;
+  padding: 12px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.assistant-panel-notice p {
+  margin: 0;
+}
+
+/* The chat fills what the notice leaves, and scrolls inside. */
+.assistant-panel .agt {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+  border-top: none;
+}
+
+/* ── Tablet ──────────────────────────────────────────────────────── */
+@media (max-width: 900px) {
+  .shell-header {
+    padding-inline: 12px;
+  }
+
+  .shell-types {
+    margin: 0;
+    gap: 4px;
+  }
+}
+
+/* ── Phone: the sidebar is a drawer over the page ────────────────── */
+@media (max-width: 700px) {
+  .shell-nav {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 60;
+    width: min(280px, 85vw);
+    padding: 12px;
+    visibility: hidden;
+    transform: translateX(-100%);
+    transition:
+      transform 0.2s ease,
+      visibility 0s linear 0.2s;
+  }
+
+  .shell-nav--open {
+    visibility: visible;
+    transform: none;
+    transition: transform 0.2s ease;
+  }
+
+  .shell-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 59;
+    background: var(--scrim);
+  }
+
+  /* Above the drawer, below the failed writes (200). */
+  .assistant-panel {
+    position: fixed;
+    inset: 0;
+    z-index: 61;
+    width: auto;
+    max-width: none;
+    border-left: none;
+  }
+
+  .shell-setup {
+    min-height: 40px;
+  }
+
+  .shell-icon-btn {
+    width: 40px;
+    height: 40px;
+  }
+
+  /* The second row holds the types, and scrolls sideways. */
+  .shell-header {
+    flex-wrap: wrap;
+  }
+
+  .shell-types {
+    flex: 1 0 100%;
+    order: 1;
+    scrollbar-width: none;
+  }
+}

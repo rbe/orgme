@@ -1,0 +1,317 @@
+/*
+ * Lexical editor theme (replaces Tailwind class strings in EditorTheme.ts).
+ * Keep `.editor-code` on code blocks for Prism / token class compatibility.
+ * Prose/structure colors use semantic tokens; syntax-highlight colors are
+ * intentional code-coloring and stay as distinct named values.
+ */
+.lex-p {
+  font-size: 0.875rem;
+  line-height: 1.625;
+  color: var(--fg);
+  margin-bottom: 0.25rem;
+}
+.lex-h1 {
+  font-size: 1.5rem;
+  line-height: 2rem;
+  font-weight: 700;
+  color: var(--fg);
+  margin-top: 1rem;
+  margin-bottom: 0.75rem;
+}
+.lex-h2 {
+  font-size: 1.25rem;
+  line-height: 1.75rem;
+  font-weight: 600;
+  color: var(--fg);
+  margin-top: 0.75rem;
+  margin-bottom: 0.5rem;
+}
+.lex-h3 {
+  font-size: 1.125rem;
+  line-height: 1.75rem;
+  font-weight: 500;
+  color: var(--fg);
+  margin-top: 0.5rem;
+  margin-bottom: 0.25rem;
+}
+.lex-h4 {
+  font-size: 1rem;
+  line-height: 1.5rem;
+  font-weight: 500;
+  color: var(--fg);
+  margin-top: 0.5rem;
+  margin-bottom: 0.25rem;
+}
+.lex-h5 {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 500;
+  color: var(--muted);
+  margin-top: 0.25rem;
+  margin-bottom: 0.25rem;
+}
+.lex-h6 {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 500;
+  color: var(--muted);
+  margin-top: 0.25rem;
+  margin-bottom: 0.25rem;
+}
+.lex-quote {
+  border-left: 4px solid var(--line);
+  padding-left: 1rem;
+  color: var(--muted);
+  font-style: italic;
+  margin: 0.5rem 0;
+}
+.lex-code {
+  display: block;
+  font-family: var(--mono);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  padding: 1rem;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  overflow-x: auto;
+  margin: 0.5rem 0;
+  white-space: pre;
+  position: relative;
+}
+/*
+ * Code-highlight token classes (on spans inside .lex-code) — intentional
+ * syntax colors, driven by the 6 --syntax-* tokens in themes/default.css
+ * (each theme-tuned, all ≥4.5:1 on --bg — see the
+ * accessibility contrast table of /design). The ~30 original token-type rules are collapsed
+ * onto these 6 semantic groups:
+ *  - keyword: keyword/atrule (control structure) + tag/deleted/important
+ *    (structural markup markers)
+ *  - string: string/char/inserted/regex/selector/attr-value (literals)
+ *  - comment: comment/cdata/doctype/prolog (de-emphasized, italic)
+ *  - number: attr/constant/symbol/boolean/number (literal-ish scalars)
+ *  - function: builtin/class/class-name/property/function/variable/url
+ *    (named references)
+ *  - punctuation: entity/operator/namespace/punctuation (structural glue)
+ */
+.lex-ct-atrule,
+.lex-ct-keyword,
+.lex-ct-deleted,
+.lex-ct-tag {
+  color: var(--syntax-keyword);
+}
+.lex-ct-char,
+.lex-ct-inserted,
+.lex-ct-regex,
+.lex-ct-selector,
+.lex-ct-string {
+  color: var(--syntax-string);
+}
+.lex-ct-cdata,
+.lex-ct-comment,
+.lex-ct-doctype,
+.lex-ct-prolog {
+  color: var(--syntax-comment);
+  font-style: italic;
+}
+.lex-ct-attr,
+.lex-ct-constant,
+.lex-ct-symbol,
+.lex-ct-boolean,
+.lex-ct-number {
+  color: var(--syntax-number);
+}
+.lex-ct-builtin,
+.lex-ct-class,
+.lex-ct-class-name,
+.lex-ct-property,
+.lex-ct-function,
+.lex-ct-variable,
+.lex-ct-url {
+  color: var(--syntax-function);
+}
+.lex-ct-entity,
+.lex-ct-operator,
+.lex-ct-namespace,
+.lex-ct-punctuation {
+  color: var(--syntax-punctuation);
+}
+.lex-ct-important {
+  color: var(--syntax-keyword);
+  font-weight: 700;
+}
+/* Inline text */
+.lex-t-bold {
+  font-weight: 700;
+}
+.lex-t-italic {
+  font-style: italic;
+}
+.lex-t-underline {
+  text-decoration: underline;
+}
+.lex-t-strikethrough {
+  text-decoration: line-through;
+}
+.lex-t-understrike {
+  text-decoration: underline line-through;
+}
+.lex-t-code {
+  font-family: var(--mono);
+  background: var(--bg);
+  color: var(--side-a);
+  border-radius: 0.25rem;
+  padding: 0.125rem 0.25rem;
+  font-size: 0.85em;
+}
+.lex-link {
+  color: var(--accent);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.lex-link:hover {
+  color: color-mix(in srgb, var(--accent) 70%, var(--fg));
+}
+.lex-l-ul {
+  list-style: disc;
+  list-style-position: outside;
+  padding-left: 1.25rem;
+  margin-bottom: 0.25rem;
+}
+.lex-l-ol {
+  list-style: decimal;
+  list-style-position: outside;
+  padding-left: 1.25rem;
+  margin-bottom: 0.25rem;
+}
+.lex-l-li {
+  font-size: 0.875rem;
+  line-height: 1.625;
+  color: var(--fg);
+  margin-left: 0.5rem;
+}
+.lex-l-lichk {
+  font-size: 0.875rem;
+  line-height: 1.625;
+  color: var(--muted);
+  margin-left: 0.5rem;
+  text-decoration: line-through;
+}
+.lex-l-liunchk {
+  font-size: 0.875rem;
+  line-height: 1.625;
+  color: var(--fg);
+  margin-left: 0.5rem;
+}
+.lex-l-nested-li {
+  list-style: none;
+}
+.lex-l-checklist {
+  list-style: none;
+  padding-left: 0;
+}
+.lex-tbl {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 0.5rem 0;
+}
+.lex-tc {
+  border: 1px solid var(--line);
+  padding: 0.375rem 0.75rem;
+  font-size: 0.875rem;
+  color: var(--fg);
+  vertical-align: top;
+}
+.lex-tch {
+  border: 1px solid var(--line);
+  padding: 0.375rem 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--fg);
+  background: var(--bg);
+  vertical-align: top;
+}
+.lex-tbl-wrap {
+  overflow-x: auto;
+}
+/* Checklist + table cell selection (Lexical) */
+li[aria-checked="true"] {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+li[aria-checked="false"] {
+  text-decoration: none;
+  color: var(--fg);
+}
+.selected-table-cell {
+  background: var(--accent-soft);
+}
+/* Line-number gutter in read-only / editor code (MarkdownDisplay) */
+.code-line-gutter {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 2.25rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  padding: 1rem 0.375rem 1rem 0;
+  font-size: 0.75rem;
+  color: var(--muted);
+  user-select: none;
+  pointer-events: none;
+  border-right: 1px solid var(--line);
+  line-height: 1.5;
+}
+.code-line-gutter span {
+  display: block;
+  line-height: 1.5;
+  min-height: 1.5em;
+}
+/*
+ * Prism token fallbacks (spans with .token.* inside .editor-code) —
+ * intentional syntax colors, same 6-token collapse as .lex-ct-* above.
+ */
+.editor-code .token.comment,
+.editor-code .token.prolog,
+.editor-code .token.doctype,
+.editor-code .token.cdata {
+  color: var(--syntax-comment);
+  font-style: italic;
+}
+.editor-code .token.string,
+.editor-code .token.char,
+.editor-code .token.inserted,
+.editor-code .token.attr-value,
+.editor-code .token.regex {
+  color: var(--syntax-string);
+}
+.editor-code .token.number,
+.editor-code .token.symbol,
+.editor-code .token.boolean,
+.editor-code .token.attr-name {
+  color: var(--syntax-number);
+}
+.editor-code .token.keyword,
+.editor-code .token.atrule,
+.editor-code .token.tag,
+.editor-code .token.deleted {
+  color: var(--syntax-keyword);
+}
+.editor-code .token.function,
+.editor-code .token.class-name,
+.editor-code .token.builtin,
+.editor-code .token.url,
+.editor-code .token.variable {
+  color: var(--syntax-function);
+}
+.editor-code .token.operator,
+.editor-code .token.entity,
+.editor-code .token.punctuation {
+  color: var(--syntax-punctuation);
+}
+.editor-code .token.important {
+  color: var(--syntax-keyword);
+  font-weight: 700;
+}

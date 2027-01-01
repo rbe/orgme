@@ -1,0 +1,2 @@
+# This deleted bank export is in Windows-1252, and the coverage gate reads the diff as UTF-8.
+test/fixtures/real-world/card-statement.csv -diff

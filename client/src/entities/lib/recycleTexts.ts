@@ -1,0 +1,48 @@
+import type { Texts } from "../../core/lib/language.ts";
+
+const DE = {
+  title: "Papierkorb",
+  count: "{count} im Papierkorb",
+  loading: "Der Papierkorb wird geladen.",
+  failed: "Der Papierkorb konnte nicht geladen werden.",
+  reload: "Neu laden",
+  empty: "Der Papierkorb ist leer.",
+  entries: "Einträge ({count})",
+  entities: "Entitäten ({count})",
+  note: "Notiz",
+  task: "Aufgabe",
+  event: "Termin",
+  person: "Person",
+  topic: "Thema",
+  restore: "Wiederherstellen",
+  restoreNamed: "Wiederherstellen: {name}",
+  purge: "Endgültig löschen",
+  purgeNamed: "Endgültig löschen: {name}",
+  confirmPurge: "Endgültig löschen? Das lässt sich nicht rückgängig machen.",
+  hint: "Wiederherstellen bringt etwas zurück. Endgültig löschen entfernt es von der Festplatte.",
+};
+
+export const RECYCLE_TEXTS: Texts<keyof typeof DE> = {
+  de: DE,
+  en: {
+    title: "Recycle bin",
+    count: "{count} in the recycle bin",
+    loading: "Loading the recycle bin.",
+    failed: "The recycle bin did not load.",
+    reload: "Load again",
+    empty: "The recycle bin is empty.",
+    entries: "Entries ({count})",
+    entities: "Entities ({count})",
+    note: "Note",
+    task: "Task",
+    event: "Event",
+    person: "Person",
+    topic: "Topic",
+    restore: "Restore",
+    restoreNamed: "Restore: {name}",
+    purge: "Delete for good",
+    purgeNamed: "Delete for good: {name}",
+    confirmPurge: "Delete for good? You cannot undo this.",
+    hint: "Restore brings an item back. Delete for good removes it from the disk.",
+  },
+};

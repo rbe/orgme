@@ -1,0 +1,16 @@
+{
+  "overrides": [
+    {
+      "files": "client/src/{components,views}/**/*.{ts,tsx}",
+      "options": {
+        "printWidth": 200
+      }
+    },
+    {
+      "files": "docs/**/*.md",
+      "options": {
+        "printWidth": 1000
+      }
+    }
+  ]
+}

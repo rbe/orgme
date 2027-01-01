@@ -1,0 +1,148 @@
+/*
+ * Global failed-write surface (ORGME-SILENT-WRITES) — `WriteErrorAlerts`.
+ *
+ * The text sits on --bad-soft in --fg, and --bad colours only the icon and
+ * the border. test/themeTokens.test.ts checks the contrast.
+ */
+
+/* The live region is always mounted and has no box of its own; only the card
+    inside it is ever visible (see WriteErrorAlerts for why it stays mounted).
+
+    Top right, not bottom right: the bottom right corner is where the capture
+    bar's "Speichern" sits and where module primary actions cluster, so a card
+    there covers the very button "Bitte erneut versuchen." is asking for (seen
+    in the browser — the retry click landed on the card). Up here it overlaps
+    only the theme button of the header, which no retry path needs,
+    and it stays clear of the centred modal a failing write usually came
+    from. */
+.owe-region {
+  position: fixed;
+  top: 0.75rem;
+  right: 1rem;
+  z-index: 200; /* above modals (50), the phone drawer (60), fd overlays (100) */
+  max-width: min(24rem, calc(100vw - 2rem));
+  pointer-events: none;
+}
+
+.owe-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  padding: 0.75rem;
+  background: var(--bad-soft);
+  border: 1px solid var(--bad);
+  border-radius: 0.75rem;
+  box-shadow: var(--shadow-lg);
+  color: var(--fg);
+  font-size: var(--text-sm);
+  pointer-events: auto;
+  /* Visible without help from the animation. The entrance deliberately moves
+      only `transform`, never `opacity`: an error card that starts at opacity 0
+      is invisible-but-clickable for as long as the animation has not run, and
+      a throttled or non-animating tab would turn this surface back into the
+      silent failure it exists to prevent. Observed in a render-throttled
+      browser pane, where the animation sat at currentTime 0 for ~800ms.
+      The global prefers-reduced-motion rule in app.css collapses the duration
+      to 0.01ms, which with a transform-only keyframe simply means no slide. */
+  opacity: 1;
+  animation: owe-in var(--duration-normal) var(--ease-out);
+}
+
+@keyframes owe-in {
+  from {
+    transform: translateY(-0.5rem);
+  }
+  to {
+    transform: none;
+  }
+}
+
+.owe-icon {
+  flex-shrink: 0;
+  margin-top: 0.125rem;
+  color: var(--bad);
+}
+
+.owe-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.owe-title {
+  margin: 0;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--fg);
+}
+
+.owe-list {
+  margin: 0.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.owe-item {
+  color: var(--fg);
+  line-height: 1.45;
+  /* Server messages can be long and unbroken (URLs, IBANs) — wrap instead of
+      pushing the dismiss button out of the card. */
+  overflow-wrap: anywhere;
+}
+
+.owe-item + .owe-item {
+  margin-top: 0.25rem;
+}
+
+.owe-count {
+  font-family: "JetBrains Mono", var(--mono);
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+
+.owe-more,
+.owe-hint {
+  margin: 0.25rem 0 0;
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+
+.owe-close {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* 28px box on desktop; the phone rule below buys the 40px touch target. */
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: 0.5rem;
+  color: var(--fg);
+  cursor: pointer;
+  transition: background var(--duration-fast) var(--ease-out);
+}
+
+.owe-close:hover {
+  background: var(--bg);
+}
+
+.owe-close:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* ── Phone ──────────────────────────────────────────────────────── */
+@media (max-width: 700px) {
+  .owe-region {
+    left: 0.75rem;
+    right: 0.75rem;
+    top: 0.75rem;
+    max-width: none;
+  }
+
+  .owe-close {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+}

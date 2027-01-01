@@ -1,0 +1,153 @@
+/* „Entitäten“ and the page of one entity, on rbe/orgme-ui (ADR-0026). */
+
+.entity-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 1120px;
+}
+
+.entity-page a {
+  color: var(--accent);
+}
+
+.entity-tools,
+.entity-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+}
+
+.entity-actions,
+.entity-page form.entity-tools {
+  margin-top: 12px;
+}
+
+.entity-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.entity-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.entity-field > span {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.entity-field--search {
+  flex: 1 1 16rem;
+}
+
+.entity-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.entity-row,
+.entity-title {
+  --entity: var(--side-a);
+  --entity-soft: var(--side-a-soft);
+}
+
+.entity-row--person,
+.entity-title--person {
+  --entity: var(--side-i);
+  --entity-soft: var(--side-i-soft);
+}
+
+.entity-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: 8px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--entity);
+  border-radius: var(--r);
+}
+
+.entity-row:hover {
+  border-color: var(--entity);
+  background: var(--entity-soft);
+}
+
+.entity-page .entity-row-link {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 5rem 7rem;
+  align-items: baseline;
+  gap: 2px 12px;
+  padding: 10px 12px;
+  color: var(--fg);
+  text-decoration: none;
+}
+
+.entity-row-name {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.entity-row-meta {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.entity-sigil {
+  margin-right: 2px;
+  font-family: var(--mono);
+  color: var(--entity);
+}
+
+.entity-row .entity-row-delete {
+  padding: 6px;
+  color: var(--muted);
+}
+
+.entity-row .entity-row-delete:hover,
+.entity-actions .entity-delete {
+  color: var(--bad);
+}
+
+.entity-limit {
+  margin: 0;
+  color: var(--muted);
+}
+
+.entity-entries {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+@media (max-width: 700px) {
+  .entity-page .entity-row-link {
+    grid-template-columns: auto 1fr;
+  }
+
+  .entity-row-name {
+    grid-column: 1 / -1;
+  }
+
+  .entity-row .entity-row-delete {
+    min-width: 40px;
+    justify-content: center;
+  }
+
+  .entity-page input {
+    min-height: 40px;
+  }
+}

@@ -1,0 +1,172 @@
+/* The capture bar below each page. */
+.cbar-root {
+  flex-shrink: 0;
+  padding: 12px 24px;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+
+.cbar-options {
+  margin-bottom: 12px;
+}
+
+.cbar-row {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.cbar-input-col {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+/* The coloured text lies under the transparent field, so both have one font. */
+.cbar-hl,
+.cbar-ta {
+  box-sizing: border-box;
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  font-family: var(--mono);
+  font-size: 13px;
+  letter-spacing: normal;
+  line-height: 1.5;
+}
+
+.cbar-hl {
+  position: absolute;
+  inset: 0;
+  color: transparent;
+  overflow-wrap: break-word;
+  pointer-events: none;
+  white-space: pre-wrap;
+}
+
+.cbar-ta {
+  display: block;
+  width: 100%;
+  resize: none;
+  background: transparent;
+  border-color: var(--line);
+  border-radius: var(--r-sm);
+  caret-color: var(--accent);
+  color: var(--fg);
+}
+
+.cbar-ta::placeholder {
+  color: var(--muted);
+}
+
+.cbar-hl :is(.cbar-hl-inner-at, .cbar-hl-inner-pctfull),
+.cbar-sigil-at {
+  color: var(--side-i);
+}
+
+.cbar-hl .cbar-hl-inner-hash,
+.cbar-sigil-hash {
+  color: var(--side-a);
+}
+
+.cbar-hl .cbar-hl-inner-bang {
+  color: var(--bad);
+}
+
+.cbar-hl .cbar-hl-inner-tilde {
+  color: var(--accent);
+}
+
+.cbar-hl .cbar-hl-inner-pct1 {
+  color: var(--ok);
+}
+
+.cbar-hl .cbar-hl-inner-caret {
+  color: var(--warn);
+}
+
+.cbar-sigil-at,
+.cbar-sigil-hash {
+  font-weight: 700;
+}
+
+.cbar-ac {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  z-index: 50;
+  width: 16rem;
+  margin-bottom: 4px;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  box-shadow: var(--shadow-lg);
+}
+
+.cbar-ac-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  cursor: pointer;
+}
+
+.cbar-ac-item:hover,
+.cbar-ac-item--active {
+  background: var(--accent-soft);
+}
+
+.cbar-ac-name {
+  flex: 1;
+}
+
+.cbar-expand {
+  padding: 9px 8px;
+}
+
+/* After a save, what the AI chose for the new entry (ADR-0007 decision 10). */
+.cbar-detected {
+  margin-top: 8px;
+}
+
+.cbar-hint {
+  margin: 8px 0 0;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.cbar-markers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  padding: 0;
+  list-style: none;
+}
+
+@media (max-width: 700px) {
+  .cbar-root {
+    padding: 8px 12px;
+  }
+
+  /* The example text needs two lines. Mobile Safari zooms in below 16 px. */
+  .cbar-ta,
+  .cbar-hl {
+    min-height: 62px;
+    font-size: 16px;
+  }
+
+  .cbar-expand {
+    min-width: 40px;
+    justify-content: center;
+  }
+
+  /* One line that scrolls sideways leaves the page its height. */
+  .cbar-markers {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    white-space: nowrap;
+  }
+}

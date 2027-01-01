@@ -1,0 +1,30 @@
+logs
+*.log
+
+dist/
+/build/
+/data/
+/image/
+node_modules/
+.npm-cache/
+
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+
+# Local-only tool permissions (copy from .claude/settings.local.json.example)
+.claude/settings.local.json
+.claude/worktrees/
+
+# APM
+apm_modules/
+
+__pycache__/
+
+# Image tars and secrets stay out of git
+*.tar
+.env
+.env.*
+docs/adr/index.toon
+docs/requirements-index.toon

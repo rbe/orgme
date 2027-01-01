@@ -1,0 +1,111 @@
+/* The status page of a listed subsystem (ADR-0025 decision 9, ADR-0026). */
+
+.subsystem-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 640px;
+}
+
+.subsystem-page .ui-card p {
+  margin: 8px 0 0;
+}
+
+/*
+ * A page of a UI package (rule 9 of rbe/orgme-contract): the shell gives it
+ * the largest width and the styles of plain elements. The rules below are the
+ * ones of base.css of @rbe/orgme-ui, only inside .subsystem-view, because that
+ * file would also change the shell. test/subsystemLook.test.ts compares them.
+ */
+.subsystem-view {
+  max-width: 1120px;
+}
+
+:where(.subsystem-view) button,
+:where(.subsystem-view) input,
+:where(.subsystem-view) select,
+:where(.subsystem-view) textarea {
+  font: inherit;
+  color: inherit;
+}
+:where(.subsystem-view) button {
+  cursor: pointer;
+}
+:where(.subsystem-view) :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+:where(.subsystem-view) h1 {
+  font-size: 22px;
+  margin: 0;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+:where(.subsystem-view) a {
+  color: var(--accent);
+}
+:where(.subsystem-view) code,
+:where(.subsystem-view) kbd,
+:where(.subsystem-view) pre,
+:where(.subsystem-view) samp {
+  font-family: var(--mono);
+  font-size: 12px;
+}
+:where(.subsystem-view) table {
+  width: 100%;
+  border-collapse: collapse;
+}
+:where(.subsystem-view) th {
+  text-align: left;
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 500;
+  padding: 4px 8px 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+:where(.subsystem-view) td {
+  padding: 8px 8px 8px 0;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+:where(.subsystem-view) tr:last-child td {
+  border-bottom: 0;
+}
+:where(.subsystem-view) th.num,
+:where(.subsystem-view) td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  padding-right: 16px;
+}
+:where(.subsystem-view) mark {
+  background: var(--mark);
+  color: var(--mark-fg);
+  padding: 0 2px;
+  border-radius: 2px;
+}
+:where(.subsystem-view) blockquote {
+  margin: 0;
+  padding: 8px 12px;
+  border-left: 3px solid var(--accent);
+  background: var(--accent-soft);
+  border-radius: 0 var(--r-sm) var(--r-sm) 0;
+}
+:where(.subsystem-view) input:not([type="checkbox"], [type="radio"]),
+:where(.subsystem-view) select,
+:where(.subsystem-view) textarea {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  padding: 6px 8px;
+}
+:where(.subsystem-view) img {
+  max-width: 100%;
+}
+
+@media (max-width: 700px) {
+  :where(.subsystem-view) input:not([type="checkbox"], [type="radio"]),
+  :where(.subsystem-view) select,
+  :where(.subsystem-view) textarea {
+    font-size: 16px;
+  }
+}

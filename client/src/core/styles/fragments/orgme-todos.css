@@ -1,0 +1,186 @@
+/* „Aufgaben“, on rbe/orgme-ui (ADR-0026). */
+
+.todo-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.todo-page:focus {
+  outline: none;
+}
+
+.todo-overdue {
+  color: var(--bad);
+}
+
+.todo-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+}
+
+.todo-filter {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--muted);
+}
+
+.todo-filter > svg {
+  flex: none;
+}
+
+.todo-filter .ui-chips {
+  min-width: 0;
+}
+
+.todo-filter .ui-chip[aria-pressed="false"] {
+  color: var(--fg);
+}
+
+.todo-board {
+  display: flex;
+  gap: 16px;
+}
+
+.todo-lane {
+  --lane: var(--accent);
+
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--lane);
+  border-radius: var(--r);
+}
+
+.todo-lane--ongoing {
+  --lane: var(--warn);
+}
+
+.todo-lane--finished {
+  --lane: var(--ok);
+}
+
+.todo-lane--over {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.todo-lane-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.todo-lane-head h2 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.todo-lane-count {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.todo-lane-cards {
+  list-style: none;
+  margin: 0;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.todo-lane-empty {
+  margin: 0;
+  padding: 24px 12px;
+  text-align: center;
+  color: var(--muted);
+}
+
+.todo-lane-limit {
+  margin: 0;
+  padding: 12px 12px 0;
+  color: var(--muted);
+}
+
+.todo-lane--over .todo-lane-empty {
+  color: var(--fg);
+}
+
+.todo-card--dragging {
+  opacity: 0.3;
+}
+
+.todo-move {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.todo-move select {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 6px;
+  color: var(--fg);
+}
+
+.todo-dragged {
+  border-radius: var(--r);
+  box-shadow: 0 8px 24px var(--scrim);
+}
+
+/* Beside the shell: each lane scrolls alone, so that all three heads stay. */
+@media (min-width: 701px) {
+  .todo-board {
+    flex: 1;
+    min-height: 0;
+  }
+
+  .todo-lane-cards {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+  }
+}
+
+/* Phone: the lanes stand one below the other. */
+@media (max-width: 700px) {
+  .todo-board {
+    flex-direction: column;
+  }
+
+  .todo-lane {
+    flex: none;
+  }
+
+  .todo-filter {
+    width: 100%;
+  }
+
+  .todo-move select {
+    min-height: 40px;
+  }
+}
+
+/* Beside the open assistant, the lanes keep a readable width and scroll sideways. */
+@media (min-width: 701px) {
+  .todo-board {
+    overflow-x: auto;
+  }
+
+  .todo-lane {
+    min-width: 260px;
+  }
+}

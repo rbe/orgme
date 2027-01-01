@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>OrgMe</title>
+  </head>
+  <body>
+    <script>
+      try {
+        document.documentElement.setAttribute(
+          "data-theme",
+          localStorage.getItem("orgme-theme") === "dark" ? "dark" : "light",
+        );
+        if (localStorage.getItem("orgme-nav-collapsed") === "true") {
+          document.documentElement.style.setProperty("--nav-width", "44px");
+        }
+      } catch {}
+    </script>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

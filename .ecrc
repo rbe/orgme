@@ -1,0 +1,7 @@
+{
+  "Exclude": [
+    "(^|/)(node_modules|dist|build|apm_modules|data|\\.npm-cache|\\.git)(/|$)",
+    "package-lock\\.json$",
+    "\\.(png|svg|jpg|jpeg|gif|webp|ico)$"
+  ]
+}

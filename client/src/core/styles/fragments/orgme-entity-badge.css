@@ -1,0 +1,32 @@
+/* Entity badge chips (replaces @layer badge-person / badge-topic) */
+
+.ebadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.125rem 0.625rem;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 500;
+  transition: opacity 0.15s ease;
+  border: 1px solid transparent;
+  background: transparent;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.ebadge:hover {
+  opacity: 0.8;
+}
+
+.ebadge--person {
+  background: color-mix(in srgb, var(--side-i) 18%, transparent);
+  color: color-mix(in srgb, var(--side-i) 75%, var(--fg));
+  border-color: color-mix(in srgb, var(--side-i) 35%, transparent);
+}
+
+.ebadge--topic {
+  background: color-mix(in srgb, var(--side-a) 18%, transparent);
+  color: color-mix(in srgb, var(--side-a) 75%, var(--fg));
+  border-color: color-mix(in srgb, var(--side-a) 35%, transparent);
+}

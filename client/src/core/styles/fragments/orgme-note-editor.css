@@ -1,0 +1,322 @@
+/* Lexical note editor: toolbar, shell, source view, floating link, read-only display */
+.ne-tbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  padding: 0.375rem 0.5rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  border-top-left-radius: 0.5rem;
+  border-top-right-radius: 0.5rem;
+}
+.ne-tdiv {
+  width: 1px;
+  height: 1rem;
+  background: var(--line);
+  margin: 0 2px;
+  flex-shrink: 0;
+}
+.ne-tbtn {
+  border: 0;
+  background: none;
+  padding: 0.375rem;
+  border-radius: 0.25rem;
+  color: var(--muted);
+  transition:
+    color 0.15s,
+    background 0.15s;
+  flex-shrink: 0;
+}
+.ne-tbtn:hover:not(:disabled) {
+  color: var(--fg);
+  background: var(--bg);
+}
+.ne-tbtn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.ne-tbtn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+.ne-tbtn--on {
+  background: var(--bg);
+  color: var(--fg);
+}
+.ne-tselect {
+  margin-left: 2px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0.25rem;
+  padding: 0.125rem 0.375rem;
+  font-size: 0.75rem;
+  line-height: 1.25;
+  color: var(--fg);
+}
+.ne-tselect:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.ne-vtoggle-wrap {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+}
+.ne-vtoggle {
+  border: 0;
+  background: none;
+  margin-left: 2px;
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.25rem;
+  font-size: 0.75rem;
+  line-height: 1.25;
+  color: var(--muted);
+  transition:
+    color 0.15s,
+    background 0.15s;
+}
+.ne-vtoggle:hover {
+  color: var(--fg);
+  background: var(--bg);
+}
+.ne-vtoggle:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.ne-vtoggle--on {
+  background: var(--bg);
+  color: var(--fg);
+}
+.ne-wrap {
+  width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+}
+.ne-wrap:focus-within {
+  box-shadow: 0 0 0 1px var(--accent);
+  border-color: var(--accent);
+}
+.ne-scroll {
+  overflow-y: auto;
+  max-height: 50vh;
+}
+.ne-rich {
+  position: relative;
+}
+.ne-ce {
+  min-height: 120px;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.875rem;
+  line-height: 1.625;
+  color: var(--fg);
+  outline: none;
+  font-family: "Inter", system-ui, sans-serif;
+}
+.ne-ce:focus {
+  outline: none;
+}
+.ne-ce > :first-child {
+  margin-top: 0;
+}
+.ne-placeholder {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 0.5rem 0.75rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.625;
+  pointer-events: none;
+  user-select: none;
+}
+/* Markdown source (line numbers + textarea) */
+.ne-md-lh {
+  line-height: 1.625rem;
+}
+.ne-src {
+  position: relative;
+  display: flex;
+  font-family: var(--mono);
+  font-size: 0.875rem;
+  min-height: 120px;
+  overflow: hidden;
+  border-bottom-left-radius: 0.5rem;
+  border-bottom-right-radius: 0.5rem;
+}
+.ne-src-gutter {
+  flex-shrink: 0;
+  width: 2.5rem;
+  background: var(--bg);
+  border-right: 1px solid var(--line);
+  overflow: hidden;
+  user-select: none;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  padding: 0.5rem 0.5rem 0.5rem 0;
+}
+.ne-src-ln {
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.625rem;
+}
+.ne-src-ta {
+  flex: 1;
+  background: transparent;
+  padding: 0.5rem 0.75rem;
+  color: var(--fg);
+  border: none;
+  resize: none;
+  min-height: 120px;
+  line-height: 1.625rem;
+}
+.ne-src-ta:focus {
+  outline: none;
+}
+/* Read-only card markdown */
+.md-disp-ce {
+  outline: none;
+  user-select: text;
+  cursor: text;
+}
+/* Entity mention in editor (SigilNode) */
+.ne-sigil {
+  cursor: pointer;
+  font-weight: 500;
+}
+.ne-sigil:hover {
+  text-decoration: underline;
+}
+.ne-sigil--at {
+  color: var(--side-i);
+}
+.ne-sigil--hash {
+  color: var(--side-a);
+}
+/* Floating link popover (portal) */
+.ne-flp {
+  position: fixed;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  padding: 0.375rem 0.5rem;
+  box-shadow: var(--shadow-lg);
+}
+.ne-flp-icon {
+  color: var(--muted);
+  flex-shrink: 0;
+}
+.ne-flp-inp {
+  width: 13rem;
+  background: transparent;
+  font-size: 0.875rem;
+  color: var(--fg);
+  border: none;
+  outline: none;
+}
+.ne-flp-inp::placeholder {
+  color: var(--muted);
+}
+.ne-flp-btn {
+  padding: 2px;
+  border-radius: 0.25rem;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  transition: color 0.15s;
+}
+.ne-flp-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.ne-flp-btn--ok {
+  color: var(--ok);
+}
+.ne-flp-btn--ok:hover {
+  color: color-mix(in srgb, var(--ok) 80%, var(--fg));
+}
+.ne-flp-btn--remove {
+  color: var(--bad);
+}
+.ne-flp-btn--remove:hover {
+  color: color-mix(in srgb, var(--bad) 80%, var(--fg));
+}
+.ne-flp-btn--close {
+  color: var(--muted);
+}
+.ne-flp-btn--close:hover {
+  color: var(--fg);
+}
+/* Entity @/# autocomplete dropdown (portal) */
+.ne-ment {
+  position: fixed;
+  z-index: 50;
+  min-width: 180px;
+  max-height: 12rem;
+  overflow-y: auto;
+  list-style: none;
+  margin: 0;
+  padding: 0.25rem 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  box-shadow: var(--shadow-lg);
+}
+.ne-ment__it {
+  padding: 0.375rem 0.75rem;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  cursor: pointer;
+  transition:
+    background 0.1s,
+    color 0.1s;
+  color: var(--fg);
+}
+.ne-ment__it:hover,
+.ne-ment__it--hi {
+  background: var(--bg);
+  color: var(--fg);
+}
+.ne-ment__it--at {
+  color: var(--side-i);
+}
+.ne-ment__it--at.ne-ment__it--hi {
+  color: var(--fg);
+}
+.ne-ment__it--hash {
+  color: var(--side-a);
+}
+.ne-ment__it--hash.ne-ment__it--hi {
+  color: var(--fg);
+}
+.ne-ment__sig {
+  font-weight: 500;
+}
+.ne-ment__sig--at {
+  color: var(--side-i);
+}
+.ne-ment__sig--hash {
+  color: var(--side-a);
+}
+
+@media (max-width: 700px) {
+  .ne-tbtn,
+  .ne-vtoggle,
+  .ne-flp-btn {
+    min-width: 40px;
+    min-height: 40px;
+  }
+
+  /* Mobile Safari zooms in when a focused input is below 16 px. */
+  .ne-src-ta,
+  .ne-flp-inp {
+    font-size: 16px;
+  }
+}

@@ -1,0 +1,220 @@
+import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Btn, Card, EmptyState, ErrorState, PageHead } from "@rbe/orgme-ui";
+import type {
+  InvoiceDraft,
+  InvoiceJson,
+  InvoiceRendered,
+} from "../../../../shared/src/invoices/invoiceTypes.ts";
+import { DesignView } from "../../core/components/DesignView.tsx";
+import { useTexts } from "../../core/lib/language.ts";
+import {
+  InvoiceForm,
+  type InvoiceFormProps,
+} from "../components/InvoiceForm.tsx";
+import { InvoiceTable } from "../components/InvoiceTable.tsx";
+import { earlierBuyers } from "../lib/earlierBuyers.ts";
+import {
+  INVOICES_QUERY_KEY,
+  SELLERS_QUERY_KEY,
+  invoiceApi,
+} from "../lib/invoiceApi.ts";
+import { INVOICE_TEXTS } from "../lib/invoiceTexts.ts";
+
+type Editing =
+  | { kind: "new" }
+  | { kind: "change"; invoice: InvoiceJson }
+  | null;
+
+/** What went wrong last. With a number, the PDF of that invoice can be made again. */
+interface Problem {
+  number: string | null;
+  text: string;
+}
+
+/** The four writes of the page, and the problem of the last one. */
+function useInvoiceWrites(editing: Editing, closeForm: () => void) {
+  const qc = useQueryClient();
+  const [problem, setProblem] = useState<Problem | null>(null);
+  const refresh = () => qc.invalidateQueries({ queryKey: INVOICES_QUERY_KEY });
+
+  function afterRender({ number, problem: text }: InvoiceRendered) {
+    setProblem(text ? { number, text } : null);
+    closeForm();
+    void refresh();
+  }
+  function afterWrite() {
+    setProblem(null);
+    void refresh();
+  }
+  function onError(e: Error, number: string | null) {
+    setProblem({ number, text: e.message });
+    void refresh();
+  }
+
+  const save = useMutation({
+    mutationFn: (draft: InvoiceDraft) =>
+      editing?.kind === "change"
+        ? invoiceApi.change(editing.invoice.invoiceNumber, draft)
+        : invoiceApi.create(draft),
+    onSuccess: afterRender,
+    onError: (e: Error) => onError(e, null),
+  });
+  const render = useMutation({
+    mutationFn: invoiceApi.render,
+    onSuccess: afterRender,
+    onError,
+  });
+  const markSent = useMutation({
+    mutationFn: invoiceApi.markSent,
+    onSuccess: afterWrite,
+    onError,
+  });
+  const remove = useMutation({
+    mutationFn: invoiceApi.remove,
+    onSuccess: afterWrite,
+    onError,
+  });
+  const busy = [save, render, markSent, remove].some((m) => m.isPending);
+  return { problem, busy, save, render, markSent, remove };
+}
+
+/** The form once the senders are known, or why there is no form. */
+function FormOrReason(props: Omit<InvoiceFormProps, "sellers">) {
+  const t = useTexts(INVOICE_TEXTS);
+  const { data, isError, refetch } = useQuery({
+    queryKey: SELLERS_QUERY_KEY,
+    queryFn: invoiceApi.sellers,
+  });
+  if (isError && !data)
+    return (
+      <ErrorState retryLabel={t("reload")} onRetry={() => void refetch()}>
+        {t("sellersFailed")}
+      </ErrorState>
+    );
+  if (!data) return <p role="status">{t("sellersLoading")}</p>;
+  if (data.sellers.length > 0)
+    return <InvoiceForm sellers={data.sellers} {...props} />;
+  return (
+    <Card>
+      <p>
+        {t("noSeller")} <Link to="/settings">{t("toSettings")}</Link>
+      </p>
+      <Btn variant="secondary" onClick={props.onCancel}>
+        {t("close")}
+      </Btn>
+    </Card>
+  );
+}
+
+/** Where the focus goes back to when the form closes: the button that opened it. */
+function useOpener(isOpen: boolean) {
+  const newInvoice = useRef<HTMLDivElement>(null);
+  const opener = useRef<Element | null>(null);
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (wasOpen.current && !isOpen) {
+      const button = opener.current?.isConnected
+        ? opener.current
+        : newInvoice.current?.querySelector("button");
+      if (button instanceof HTMLElement) button.focus();
+    }
+    wasOpen.current = isOpen;
+  }, [isOpen]);
+  const remember = () => {
+    // Safari does not focus a clicked button; then „Neue Rechnung“ gets it.
+    const active = document.activeElement;
+    opener.current = active === document.body ? null : active;
+  };
+  return { newInvoice, remember };
+}
+
+function InvoicesPage() {
+  const t = useTexts(INVOICE_TEXTS);
+  const [editing, setEditing] = useState<Editing>(null);
+  const { data, error, isLoading, refetch } = useQuery({
+    queryKey: INVOICES_QUERY_KEY,
+    queryFn: invoiceApi.list,
+    retry: false,
+  });
+  const { problem, busy, save, render, markSent, remove } = useInvoiceWrites(
+    editing,
+    () => setEditing(null),
+  );
+  const { newInvoice, remember } = useOpener(editing !== null);
+  const rows = data?.invoices ?? [];
+
+  function openForm(next: Editing) {
+    remember();
+    setEditing(next);
+  }
+
+  return (
+    <div className="invoices-page">
+      <PageHead title={t("title")} />
+
+      {data && editing === null && (
+        <div ref={newInvoice}>
+          <Btn onClick={() => openForm({ kind: "new" })}>{t("newInvoice")}</Btn>
+        </div>
+      )}
+
+      {problem && (
+        <div className="ui-error" role="alert">
+          <span>{problem.text}</span>
+          {problem.number && (
+            <Btn
+              variant="secondary"
+              size="sm"
+              disabled={busy}
+              onClick={() => render.mutate(problem.number as string)}
+            >
+              {t("renderAgain")}
+            </Btn>
+          )}
+        </div>
+      )}
+
+      {editing !== null && (
+        <FormOrReason
+          key={editing.kind === "change" ? editing.invoice.invoiceNumber : ""}
+          buyers={earlierBuyers(rows)}
+          editing={editing.kind === "change" ? editing.invoice : undefined}
+          busy={busy}
+          onSubmit={(draft) => save.mutate(draft)}
+          onCancel={() => setEditing(null)}
+        />
+      )}
+
+      {isLoading && <p role="status">{t("loading")}</p>}
+      {error && (
+        <ErrorState retryLabel={t("reload")} onRetry={() => void refetch()}>
+          {t("notReached", { detail: error.message })}
+        </ErrorState>
+      )}
+      {data && rows.length === 0 && editing === null && (
+        <EmptyState>{t("empty")}</EmptyState>
+      )}
+      {rows.length > 0 && (
+        <InvoiceTable
+          rows={rows}
+          busy={busy}
+          onChange={(invoice) => openForm({ kind: "change", invoice })}
+          onRender={render.mutate}
+          onSent={markSent.mutate}
+          onDelete={remove.mutate}
+        />
+      )}
+    </div>
+  );
+}
+
+/** „Rechnungen“ (ADR-2026-12-19-pr2 decisions 5 to 7). */
+export function Invoices() {
+  return (
+    <DesignView>
+      <InvoicesPage />
+    </DesignView>
+  );
+}

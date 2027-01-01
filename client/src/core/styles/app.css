@@ -1,0 +1,85 @@
+/* Self-hosted via @fontsource — no external network requests (offline/local-first). */
+@import "@fontsource/inter/latin-400.css";
+@import "@fontsource/inter/latin-500.css";
+@import "@fontsource/inter/latin-600.css";
+@import "@fontsource/inter/latin-700.css";
+@import "@fontsource/jetbrains-mono/latin-400.css";
+@import "@fontsource/jetbrains-mono/latin-500.css";
+@import "./themes/default.css";
+@import "./fragments/orgme-invoices.css";
+@import "./fragments/orgme-notes.css";
+@import "./fragments/orgme-settings.css";
+@import "./fragments/orgme-design-view.css";
+@import "./fragments/orgme-entities.css";
+@import "./fragments/orgme-todos.css";
+@import "./fragments/orgme-today.css";
+@import "./fragments/orgme-recycle.css";
+@import "./fragments/orgme-subsystems.css";
+@import "./fragments/orgme-timeline.css";
+@import "./fragments/orgme-calendar.css";
+@import "./fragments/orgme-layout.css";
+@import "./fragments/orgme-entity-badge.css";
+@import "./fragments/orgme-entry-card.css";
+@import "./fragments/orgme-entry-modal.css";
+@import "./fragments/orgme-capture.css";
+@import "./fragments/orgme-note-editor.css";
+@import "./fragments/orgme-datepicker.css";
+@import "./fragments/orgme-agent-chat.css";
+@import "./fragments/orgme-lexical-theme.css";
+@import "./fragments/orgme-write-errors.css";
+@import "./fragments/orgme-sign-in.css";
+
+/* Minimal reset (replaces former Tailwind preflight) */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-size: 16px;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-family: "Inter", system-ui, sans-serif;
+  font-size: var(--text-base);
+  line-height: 1.6;
+  letter-spacing: -0.01em;
+  font-feature-settings:
+    "kern" 1,
+    "liga" 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--line);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--muted);
+}
+
+.markdown-display [contenteditable] {
+  outline: none;
+  cursor: text;
+}

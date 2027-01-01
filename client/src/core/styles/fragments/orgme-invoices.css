@@ -1,0 +1,115 @@
+/* „Rechnungen“ and its senders in „Einstellungen“ (ADR-2026-12-19-pr2). */
+.invoices-page {
+  max-width: 1120px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.invoices-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.invoices-table th {
+  padding: 4px 12px 6px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.invoices-table td {
+  padding: 8px 12px 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.invoices-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.invoices-table a {
+  color: var(--fg);
+  text-decoration: none;
+}
+
+.invoices-number,
+.invoices-date {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.invoices-table .invoices-amount {
+  padding-right: 24px;
+  text-align: right;
+}
+
+.invoices-amount {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.invoices-table .invoices-delete {
+  color: var(--bad);
+}
+
+.invoices-form h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.invoices-form .ui-section-title {
+  margin: 20px 0 0;
+}
+
+.invoices-line {
+  display: grid;
+  grid-template-columns: 5rem 1fr 1fr 7rem 5rem 7rem auto;
+  gap: 8px;
+  align-items: end;
+}
+
+.invoices-line .invoices-amount {
+  padding-bottom: 8px;
+  text-align: right;
+}
+
+.invoices-totals {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px 24px;
+  font-variant-numeric: tabular-nums;
+}
+
+.invoices-missing {
+  margin: 0;
+  color: var(--muted);
+}
+
+.invoices-missing:empty {
+  display: none;
+}
+
+.invoices-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* A narrow table scrolls sideways and keeps its rows low. */
+@media (max-width: 700px) {
+  .invoices-table {
+    min-width: 760px;
+  }
+}
+
+@media (max-width: 900px) {
+  .invoices-line {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--line);
+  }
+}
