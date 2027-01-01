@@ -37,6 +37,7 @@ function note(over: Partial<Entry>): Entry {
     complexity: null,
     deadline: null,
     follow_up: null,
+    repeat: null,
     deleted: 0,
     created_at: "",
     updated_at: "",

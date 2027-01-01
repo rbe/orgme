@@ -82,7 +82,7 @@ All data belongs together: Alex Muster gets a new kitchen from Tom Berger, and w
 
 | Place                              | What it holds                                                                                                                |
 | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Journal, todos, calendar           | Notes, tasks, and events from 40 days ago to 16 days ahead, people, topics, and one entry in the recycle bin                 |
+| Journal, todos, calendar           | Notes, tasks, a repeating task, and events from 40 days ago to 16 days ahead, people, topics, and one entry in the recycle bin                 |
 | Finance                            | Twelve months of a checking account, a credit card, and a depot, with a rent rule. The last 7 days are not imported yet      |
 | Reelbox                            | Downloads with and without a transcript, to send to emailtodisk                                                              |
 | EmailToDisk                        | An archive of mails and chats with their summaries                                                                           |

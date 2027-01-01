@@ -4,7 +4,7 @@
  * Journal files: data/journal/YYYY-MM-DD.md
  *
  * Journal entry heading format:
- *   ## HH:MM {id=<uuid> type=<note|task|event> [assignees=@a,@b] [deadline=YYYY-MM-DD] [follow_up=YYYY-MM-DD] [priority=high|medium|low] [complexity=high|medium|low] status=open|ongoing|finished}
+ *   ## HH:MM {id=<uuid> type=<note|task|event> [assignees=@a,@b] [deadline=YYYY-MM-DD] [follow_up=YYYY-MM-DD] [priority=high|medium|low] [complexity=high|medium|low] [repeat=1m] [next=<uuid>] status=open|ongoing|finished}
  */
 
 import matter from "gray-matter";
@@ -33,6 +33,10 @@ export interface EntryMeta {
   follow_up?: string;
   priority?: "high" | "medium" | "low";
   complexity?: "high" | "medium" | "low";
+  /** The repeat rule as the file holds it, also when it is no valid rule. */
+  repeat?: string;
+  /** The id of the task that followed this finished one. */
+  next?: string;
   status?: "open" | "ongoing" | "finished";
   deleted?: boolean;
 }
@@ -257,6 +261,8 @@ export function readJournalFile(filePath: string): ParsedJournal {
         follow_up: attrs.follow_up,
         priority: attrs.priority as EntryMeta["priority"],
         complexity: attrs.complexity as EntryMeta["complexity"],
+        repeat: attrs.repeat,
+        next: attrs.next,
         status: (attrs.status as EntryMeta["status"]) ?? "open",
         deleted: attrs.deleted === "1",
       },
@@ -305,6 +311,8 @@ export function writeJournalFile(filePath: string, journal: ParsedJournal) {
     if (meta.follow_up) attrParts.push(attr("follow_up", meta.follow_up));
     if (meta.priority) attrParts.push(`priority=${meta.priority}`);
     if (meta.complexity) attrParts.push(`complexity=${meta.complexity}`);
+    if (meta.repeat) attrParts.push(attr("repeat", meta.repeat));
+    if (meta.next) attrParts.push(attr("next", meta.next));
     attrParts.push(`status=${meta.status ?? "open"}`);
     if (meta.deleted) attrParts.push(`deleted=1`);
 

@@ -7,6 +7,7 @@ import fs from "fs";
 import path from "path";
 import { getStore, type EntryEntityRow } from "../core/store.ts";
 import { UnreadableDataFileError } from "../core/dataFile.ts";
+import { isRepeatRule } from "../../../shared/src/journal/repeatRule.ts";
 import { readEntityFile, readJournalFile } from "./markdown.ts";
 
 /** True when `filePath` sits inside `root` (both resolved first). */
@@ -151,6 +152,8 @@ export function indexJournalFile(filePath: string) {
       complexity: meta.complexity ?? null,
       deadline: meta.deadline ?? null,
       follow_up: meta.follow_up ?? null,
+      repeat:
+        meta.type === "task" && isRepeatRule(meta.repeat) ? meta.repeat : null,
       deleted: meta.deleted ? 1 : 0,
       created_at: ts,
       updated_at: ts,

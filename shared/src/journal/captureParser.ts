@@ -6,6 +6,7 @@
  */
 
 import type { EntryType, Priority, Complexity } from "./journalTypes.ts";
+import { repeatRuleOfMarker, repeatRuleOfPhrase } from "./repeatRule.ts";
 import { isDateKey, localDateKey } from "../kernel/dateKey.ts";
 
 export interface ParsedCapture {
@@ -17,6 +18,12 @@ export interface ParsedCapture {
   follow_up?: string;
   priority?: Priority;
   complexity?: Complexity;
+  /**
+   * The repeat rule (ADR-2027-01-01-6ey). A marker such as `!monthly` makes
+   * the entry a task. With only a phrase such as "every month" the type stays
+   * "note", and the server decides it.
+   */
+  repeat?: string;
 }
 
 const DATE_RE = /\b(\d{4}-\d{2}-\d{2})\b/;
@@ -130,6 +137,21 @@ function extractDates(
   return { text: out, date };
 }
 
+/** Extract each `!monthly` or `!2w`. Any other `!word` stays for the dates. */
+function extractRepeatMarker(text: string): { text: string; rule?: string } {
+  let rule: string | undefined;
+  const out = text.replace(
+    /(^|\s)!([\p{L}\d]+)(?=$|[\s.,;:])/gu,
+    (match: string, before: string, word: string) => {
+      const found = repeatRuleOfMarker(word);
+      if (!found) return match;
+      rule = found;
+      return before;
+    },
+  );
+  return { text: out, rule };
+}
+
 export function parseCapture(input: string): ParsedCapture {
   let priority: Priority | undefined;
   let complexity: Complexity | undefined;
@@ -137,7 +159,11 @@ export function parseCapture(input: string): ParsedCapture {
   const mentionSigils: string[] = [];
 
   // Extract !date (deadline) and ~date (follow_up)
-  const afterDeadline = extractDates(input, "!");
+  // An event does not repeat, so its text keeps the marker.
+  const marker = /^\s*event:/i.test(input)
+    ? { text: input }
+    : extractRepeatMarker(input);
+  const afterDeadline = extractDates(marker.text, "!");
   const afterFollowUp = extractDates(afterDeadline.text, "~");
   const deadline = afterDeadline.date;
   const follow_up = afterFollowUp.date;
@@ -196,7 +222,10 @@ export function parseCapture(input: string): ParsedCapture {
   const isEvent = /^event:/i.test(content);
   const isTask =
     !isEvent &&
-    (/^[-*]?\s*\[\s*\]/.test(content) || /^todo:/i.test(content) || !!deadline);
+    (/^[-*]?\s*\[\s*\]/.test(content) ||
+      /^todo:/i.test(content) ||
+      !!deadline ||
+      !!marker.rule);
 
   return {
     content,
@@ -207,6 +236,9 @@ export function parseCapture(input: string): ParsedCapture {
     follow_up,
     priority,
     complexity,
+    repeat: isEvent
+      ? undefined
+      : (marker.rule ?? repeatRuleOfPhrase(content) ?? undefined),
   };
 }
 

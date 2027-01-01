@@ -40,6 +40,7 @@ function task(over: Partial<Entry>): Entry {
     complexity: null,
     deadline: null,
     follow_up: null,
+    repeat: null,
     deleted: 0,
     created_at: "",
     updated_at: "",
@@ -152,7 +153,7 @@ describe("Todos", () => {
     ]);
     renderTodos();
     await screen.findByText("Viel Wert");
-    const order = [...lane("Offen").querySelectorAll("select")].map((el) =>
+    const order = [...lane("Offen").querySelectorAll(".todo-move select")].map((el) =>
       el.getAttribute("aria-label"),
     );
     expect(order).toEqual([

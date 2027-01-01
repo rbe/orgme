@@ -12,6 +12,7 @@
 
 import type { EntryType } from "../../../shared/src/kernel/types.ts";
 import { isDateKey, localDateKey } from "../../../shared/src/kernel/dateKey.ts";
+import { repeatRuleOfMarker } from "../../../shared/src/journal/repeatRule.ts";
 import type { AppSettings } from "../settings/settings.ts";
 import { runCompletion } from "./complete.ts";
 
@@ -35,7 +36,13 @@ const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
  * `request` is no entry type: the text is a request for the assistant.
  */
 export type CaptureClassification =
-  | { type: EntryType; date?: string; time?: string; deadline?: string }
+  | {
+      type: EntryType;
+      date?: string;
+      time?: string;
+      deadline?: string;
+      repeat?: string;
+    }
   | { type: "request" };
 
 /** The system prompt, with today's local date so „morgen“ can be resolved. */
@@ -52,9 +59,9 @@ export function captureClassifyPrompt(now: Date): string {
     '- "note": anything else: a thought, an observation, a fact.',
     'A text that asks to create a note, task or event is not a request: answer "note", "task" or "event" for it.',
     "Answer with one JSON object and nothing else:",
-    '{"type":"note|task|event|request","date":"YYYY-MM-DD"|null,"time":"HH:MM"|null,"deadline":"YYYY-MM-DD"|null}',
+    '{"type":"note|task|event|request","date":"YYYY-MM-DD"|null,"time":"HH:MM"|null,"deadline":"YYYY-MM-DD"|null,"repeat":"1d|1w|2w|1m|3m|1y"|null}',
     'For "event": date is the day of the appointment, time its start (24 h) or null.',
-    'For "task": deadline is the due day or null.',
+    'For "task": deadline is the due day or null. repeat is how often the task comes back, a number and d, w, m or y ("monatlich" is "1m"), or null.',
     "Resolve relative days (heute, morgen, übermorgen, Freitag, nächste Woche) from today.",
     "If unsure, answer note.",
   ].join("\n");
@@ -96,9 +103,13 @@ export function parseCaptureClassification(
     return { type: "event", date: r.date, ...(time ? { time } : {}) };
   }
   if (r.type === "task") {
-    return isDateKey(r.deadline)
-      ? { type: "task", deadline: r.deadline }
-      : { type: "task" };
+    const repeat =
+      typeof r.repeat === "string" ? repeatRuleOfMarker(r.repeat) : null;
+    return {
+      type: "task",
+      ...(isDateKey(r.deadline) ? { deadline: r.deadline } : {}),
+      ...(repeat ? { repeat } : {}),
+    };
   }
   return { type: "note" };
 }

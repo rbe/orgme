@@ -60,7 +60,9 @@ Every other route of `/api` answers `401` `{ error }` without the cookie of the 
 
 ## Journal and entity reads
 
-- `GET /api/entries` → `Entry[]`, newest first. Query: `date`, `deadline`, `entityId`, `type`, `status`, `priority`, `complexity`, `deleted=1`, `limit`, `offset`, `finishedLimit`. Without a limit, the answer has every entry. `finishedLimit` keeps only the newest finished tasks and every open one, before `limit` and `offset`. `400` when one of the three is no whole number of 0 or more.
+- `GET /api/entries` → `Entry[]`, newest first. Query: `date`, `deadline`, `dueUntil`, `entityId`, `type`, `status`, `priority`, `complexity`, `deleted=1`, `limit`, `offset`, `finishedLimit`. Without a limit, the answer has every entry. `finishedLimit` keeps only the newest finished tasks and every open one, before `limit` and `offset`. `400` when one of the three is no whole number of 0 or more.
+  `dueUntil` keeps what is not finished and due on that day or before; `400` when it is no date.
+- `repeat` on `POST /api/entries` and `PUT /api/entries/:id`: the repeat rule of a task, as `1m` or `2w` (ADR-2027-01-01-6ey). `""` ends it. `400` for another form and for a note or an event. An answer can hold `1m@31`, which names the wanted day of the month. `PUT` with `status: "finished"` on a repeating task also creates the next task, and opening it again takes that task back.
 - `GET /api/entities/:id` → `CountedEntity`: the `Entity` with `counts` (`entries`, `openTasks`, `finishedTasks`), without the deleted entries. `404` when it is unknown.
 
 ---

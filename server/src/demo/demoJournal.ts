@@ -24,6 +24,7 @@ interface DemoEntry extends Pick<
   assignees?: DemoEntityKey[];
   deadline?: number;
   followUp?: number;
+  repeat?: string;
   deleted?: boolean;
 }
 
@@ -139,6 +140,17 @@ const ENTRIES: DemoEntry[] = [
     deadline: 0,
   },
   {
+    day: -3,
+    time: "09:20",
+    type: "task",
+    content: "Miete überweisen",
+    status: "open",
+    priority: "high",
+    complexity: "low",
+    deadline: -1,
+    repeat: "1m",
+  },
+  {
     day: 0,
     time: "12:15",
     type: "note",
@@ -211,6 +223,7 @@ function metaOf(entry: DemoEntry, n: number, today: string): EntryMeta {
     assigneeNames: entry.assignees?.map((k) => `@${DEMO_ENTITIES[k].name}`),
     deadline: dayKey(entry.deadline),
     follow_up: dayKey(entry.followUp),
+    repeat: entry.repeat,
     priority: entry.priority,
     complexity: entry.complexity,
     status: entry.status ?? "open",

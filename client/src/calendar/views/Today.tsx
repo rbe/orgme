@@ -10,6 +10,7 @@ import {
   formatDate,
   todayStr,
 } from "../../../../shared/src/journal/journalDates.ts";
+import { addDaysToKey } from "../../../../shared/src/kernel/dateKey.ts";
 import { DAY_TEXTS } from "../lib/dayTexts.ts";
 
 const REFRESH_MS = 15_000;
@@ -58,12 +59,14 @@ function CapturedToday({ entries }: { entries: Entry[] }) {
 
 function TodayEntries({
   captured,
+  overdue,
   due,
   complete,
 }: {
   captured: Entry[];
+  overdue: Entry[];
   due: Entry[];
-  /** False when one of the two reads failed. Then no text says "nothing". */
+  /** False when one of the reads failed. Then no text says "nothing". */
   complete: boolean;
 }) {
   const t = useTexts(DAY_TEXTS);
@@ -73,12 +76,14 @@ function TodayEntries({
   const open = due.filter(
     (e) => e.status !== "finished" && !eventIds.has(e.id),
   );
-  const nothingDue = open.length === 0 && events.length === 0;
+  const nothingDue =
+    overdue.length === 0 && open.length === 0 && events.length === 0;
 
   if (complete && nothingDue && captured.length === 0)
     return <EmptyState>{t("nothingToday")}</EmptyState>;
   return (
     <>
+      <TodaySection title={t("overdue")} entries={overdue} />
       <TodaySection title={t("dueToday")} entries={open} />
       <TodaySection title={t("events")} entries={events} />
       {complete && nothingDue && <EmptyState>{t("nothingDue")}</EmptyState>}
@@ -101,18 +106,26 @@ function TodayPage() {
     queryFn: () => api.entries.list({ deadline: today }),
     refetchInterval: REFRESH_MS,
   });
+  // Only tasks: a note or an event has no way to be finished.
+  const overdue = useQuery({
+    queryKey: ["entries", "overdue", today],
+    queryFn: () =>
+      api.entries.list({ type: "task", dueUntil: addDaysToKey(today, -1) }),
+    refetchInterval: REFRESH_MS,
+  });
 
-  const complete = !!captured.data && !!due.data;
+  const complete = !!captured.data && !!due.data && !!overdue.data;
 
   function reload() {
     void captured.refetch();
     void due.refetch();
+    void overdue.refetch();
   }
 
   return (
     <div className="today-page">
       <PageHead title={t("today")} sub={formatDate(today, language)} />
-      {captured.isLoading || due.isLoading ? (
+      {captured.isLoading || due.isLoading || overdue.isLoading ? (
         <p role="status">{t("loading")}</p>
       ) : (
         <>
@@ -123,6 +136,7 @@ function TodayPage() {
           )}
           <TodayEntries
             captured={captured.data ?? []}
+            overdue={overdue.data ?? []}
             due={due.data ?? []}
             complete={complete}
           />
@@ -132,7 +146,7 @@ function TodayPage() {
   );
 }
 
-/** „Heute“: what is due today, the events of today, and what came in today. */
+/** „Heute“: what is overdue, what is due today, the events of today, and what came in today. */
 export function Today() {
   return (
     <DesignView>

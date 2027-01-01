@@ -2,7 +2,7 @@
 id: H-2027-01-01-repeating-tasks
 title: Repeating tasks
 adrs: [ADR-2027-01-01-6ey]
-skills: [r-plan]
+skills: [r-plan, r-develop, r-node, r-review, r-security, r-privacy, r-ux-ui-design, r-api-design, r-observability, r-performance]
 roadmap: [W-2027-01-01-ku6]
 proposals: []
 ---
@@ -24,6 +24,7 @@ What the owner sees:
 
 - size: large, because the rule in the entry heading is a storage format.
 - boundary: `shared/src/journal/repeatRule.ts` owns the rule and the date calculation as pure functions, `server/src/journal/` owns the next task and writes it with `markdown.ts`, and the client only sends and shows a rule.
+- plan review: the agent `r-reviewer` read the plan and returned 10 findings. The ADR now says what a second finish does after a take-back, when the suffix `@31` goes, that the AI decides the type of a text with a phrase, in which day file the next task stands, in which order the two files are written, and what a hand edit does. `dueUntil` leaves out finished entries. One function settles the rule from the old and the new state of the entry. The select also shows an unusual rule. The change also edits [ADR-0007](../adr/ADR-0007.md) decision 10, [ADR-0011](../adr/ADR-0011.md) decision 7, the `orgme-api` skill, the capture syntax in Einstellungen, and the glossary.
 - security: a new input `repeat` on `POST` and `PUT /api/entries`, and `dueUntil` on `GET`, behind the sign-in that exists. Each value must match its exact form, or the answer is `400`, because the value goes into the entry heading.
 - privacy: no new kind of data, nothing leaves the machine, and no text of an entry is logged.
 - ux-ui-design: a native select with a label, so a keyboard reaches it. An icon and a text show the repetition, not only a colour. All texts are German and English.

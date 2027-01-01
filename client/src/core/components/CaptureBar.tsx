@@ -26,6 +26,8 @@ import {
   getDateContext,
   MENTION_NAME,
 } from "../../../../shared/src/journal/captureParser.ts";
+import { RepeatOptions } from "../../journal/components/RepeatSelect.tsx";
+import { repeatText } from "../../journal/lib/repeatTexts.ts";
 import { CAPTURE_TEXTS } from "../lib/captureTexts.ts";
 import {
   translator,
@@ -74,6 +76,18 @@ export function aiDetectedLine(
     : t("foundTask");
 }
 
+/** The line after a save of a repeating task, as the owner may not have meant one. */
+export function repeatSavedLine(
+  entry: CreatedEntry,
+  language: Language,
+): string | null {
+  if (!entry.repeat || !entry.deadline) return null;
+  return translator(CAPTURE_TEXTS, language)("savedRepeat", {
+    repeat: repeatText(entry.repeat, language),
+    date: formatDate(entry.deadline, language),
+  });
+}
+
 export interface CaptureBarHandle {
   focus(): void;
 }
@@ -120,6 +134,7 @@ export const CaptureBar = forwardRef<CaptureBarHandle>(
     const [exComplexity, setExComplexity] = useState<Level>("");
     const [exDeadline, setExDeadline] = useState("");
     const [exFollowUp, setExFollowUp] = useState("");
+    const [exRepeat, setExRepeat] = useState("");
 
     const { data: ai } = useAiState();
     const { data: settings } = useQuery({
@@ -172,6 +187,7 @@ export const CaptureBar = forwardRef<CaptureBarHandle>(
       setExComplexity("");
       setExDeadline("");
       setExFollowUp("");
+      setExRepeat("");
       setResolvedEntities({});
     }
 
@@ -201,7 +217,9 @@ export const CaptureBar = forwardRef<CaptureBarHandle>(
           setRequestOffer(draft);
           return;
         }
-        setDetectedLine(aiDetectedLine(answer, language));
+        setDetectedLine(
+          repeatSavedLine(answer, language) ?? aiDetectedLine(answer, language),
+        );
         qc.invalidateQueries({ queryKey: ["entries"] });
         qc.invalidateQueries({ queryKey: ["todos"] });
         // A new entry can be a "event:" or carry !deadline/~follow_up — any
@@ -231,6 +249,7 @@ export const CaptureBar = forwardRef<CaptureBarHandle>(
       createEntryMutation.mutate({
         ...requestOffer,
         type: "note",
+        repeat: undefined,
         classify: false,
       });
     }
@@ -419,14 +438,17 @@ export const CaptureBar = forwardRef<CaptureBarHandle>(
 
       createEntryMutation.mutate({
         content: parsed.content || value.trim(),
-        // A marker (`event:`, `todo:`, `[ ]`, `!Frist`) fixes the type. Without
+        // A marker (`event:`, `todo:`, `[ ]`, `!Frist`, `!monthly`) fixes the type. Without
         // one, the server lets the AI decide if the owner turned that on.
-        type: parsed.type === "note" ? undefined : parsed.type,
+        // A chosen repetition makes a task too.
+        type:
+          parsed.type !== "note" ? parsed.type : exRepeat ? "task" : undefined,
         classify: true,
         priority: exPriority || parsed.priority || undefined,
         complexity: exComplexity || parsed.complexity || undefined,
         deadline: exDeadline || parsed.deadline || undefined,
         follow_up: exFollowUp || parsed.follow_up || undefined,
+        repeat: exRepeat || parsed.repeat || undefined,
         assigneeIds: allAssigneeIds,
         mentionIds: allMentionIds,
       });
@@ -492,6 +514,15 @@ export const CaptureBar = forwardRef<CaptureBarHandle>(
               value={exFollowUp}
               onChange={setExFollowUp}
             />
+            <label className="design-view-field">
+              {t("repeat")}
+              <select
+                value={exRepeat}
+                onChange={(e) => setExRepeat(e.target.value)}
+              >
+                <RepeatOptions rule={exRepeat} />
+              </select>
+            </label>
           </div>
         )}
 
