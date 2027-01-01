@@ -454,6 +454,14 @@ export function EntryCard({
               </button>
             )}
 
+            {entry.type === "task" && !isFinished && (
+              <RepeatSelect
+                label={t("repeat")}
+                rule={entry.repeat}
+                onChange={(repeat) => updateMutation.mutate({ repeat })}
+              />
+            )}
+
             {editingField === "follow_up" ? (
               <span className="ec-flex">
                 <RefreshCw
@@ -517,14 +525,6 @@ export function EntryCard({
                 <RefreshCw size={11} aria-hidden="true" />
                 <span>+{t("followUp")}</span>
               </button>
-            )}
-
-            {entry.type === "task" && !isFinished && (
-              <RepeatSelect
-                label={t("repeat")}
-                rule={entry.repeat}
-                onChange={(repeat) => updateMutation.mutate({ repeat })}
-              />
             )}
           </div>
 
