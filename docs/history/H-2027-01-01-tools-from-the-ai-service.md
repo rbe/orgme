@@ -52,5 +52,6 @@ The assistant of OrgMe uses the tools that the owner switched on in the AI servi
 - plan: proven: the wait inside the answer, „Abbrechen“, „Stopp“, 10 minutes, and one dialog after the other, `aiServiceTools.test.ts`.
 - plan: proven: the empty case and the error case of the list, `aiServiceTools.test.ts` and `AssistantPanel.test.tsx`.
 - plan: proven: the old MCP servers are gone, `git grep` finds only the name in the start warning.
-- regression: no fault was reported. The tests of the review findings failed on the code before the fixes as the reader showed it for three of them.
-- Left alone: the same relative folder in the Makefile of rbe/orgme-ai, because its default is absolute.
+- regression: none, this change fixes no fault that someone reported.
+- Seen in a browser at 1200 and 390 pixels with the real image of rbe/orgme-ai 0.6.0 and an invented model: the dialog, Escape, „Ausführen“, and a note of Memory on the disk.
+- Not run: Web Fetch and Brave Search to the real internet, because the cloud machine reaches it only through a proxy.

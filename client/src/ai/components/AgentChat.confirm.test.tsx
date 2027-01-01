@@ -234,8 +234,10 @@ describe("AgentChat confirm", () => {
     fireEvent.click(screen.getByText("Ausführen"));
 
     await screen.findByText("ai_brave_search: bestätigt.");
-    expect(document.activeElement).toBe(
-      screen.getByRole("button", { name: "Antwort stoppen" }),
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", { name: "Antwort stoppen" }),
+      ),
     );
   });
 
