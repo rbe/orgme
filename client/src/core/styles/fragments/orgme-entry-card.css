@@ -429,6 +429,7 @@
 }
 
 .ec-repeat select {
+  padding: 0;
   border: none;
   border-radius: 2px;
   background: transparent;
@@ -597,6 +598,8 @@
   .ec-btn-save,
   .ec-btn-ghost,
   .ec-chip-add,
+  .ec-repeat,
+  .ec-repeat select,
   .ec-del,
   .ec-inp-sm,
   .ec-date-inp {
@@ -608,6 +611,7 @@
   }
 
   .ec-inp-sm,
+  .ec-repeat select,
   .ec-date-inp {
     font-size: 16px;
   }

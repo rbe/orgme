@@ -69,6 +69,14 @@ describe("createAssistantTools", () => {
   });
 });
 
+describe("get_entry", () => {
+  it("names the repeat rule of a task", async () => {
+    store.upsertEntry(entry({ id: "rent", repeat: "1m" }));
+    const found = JSON.parse(await run("get_entry", { id: "rent" }));
+    expect(found).toMatchObject({ id: "rent", repeat: "1m" });
+  });
+});
+
 describe("list_tasks", () => {
   beforeEach(() => {
     store.upsertEntry(

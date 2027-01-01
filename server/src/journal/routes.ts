@@ -128,7 +128,8 @@ function invalidHeadingFieldError(
   return null;
 }
 
-const REPEATS_ONLY_TASK = "Nur eine Aufgabe kann sich wiederholen";
+const REPEATS_ONLY_TASK =
+  "Nur eine Aufgabe kann sich wiederholen — bitte die Wiederholung entfernen oder den Typ Aufgabe wählen";
 
 /**
  * The German 400 message for a `repeat` that is no rule as a person chooses
@@ -162,28 +163,30 @@ function refsUsedBy(
   );
 }
 
+/** A hand-written deadline that is no date has no next one. */
+const DEADLINE_WITHOUT_NEXT =
+  "Die Frist dieser Aufgabe ist kein Datum, darum gibt es keine nächste Frist — bitte die Frist korrigieren";
+
 /**
  * Writes the next task of the finished `task` into the day file of today, and
  * names it in `task`. `journal` is the day of `task`, which the caller writes
- * afterwards: a failure between the two writes leaves one task too many, and
- * never ends the repetition.
+ * afterwards, also when the task moves to another day: a failure between the two writes leaves one task too many, and
+ * never ends the repetition. False when there is no next deadline.
  */
 function addNextTask(
   task: ParsedJournalEntry,
   journal: ParsedJournal,
   journalFile: string,
-): void {
+): boolean {
   const next = nextTaskOf(task, uuidv4(), currentTime());
-  if (!next) return;
+  if (!next) return false;
   task.meta.next = next.meta.id;
   const today = todayStr();
   const todayFile = journalPath(getSettings().dataDir, today);
-  if (todayFile === journalFile) {
-    journal.entries.push(next);
-    return;
-  }
   upsertJournalEntry(todayFile, today, next, refsUsedBy(next, journal.refs));
-  indexJournalFile(todayFile);
+  if (todayFile === journalFile) journal.entries.push(next);
+  else indexJournalFile(todayFile);
+  return true;
 }
 
 /**
@@ -484,8 +487,11 @@ entriesRouter.put("/:id", (req, res) => {
   if (repeat && e.meta.type !== "task")
     return res.status(400).json({ error: REPEATS_ONLY_TASK });
   settleRepeatRule(e.meta, before, { repeat: repeat ?? undefined }, todayStr());
-  if (finishesRepetition(e.meta, before)) addNextTask(e, journal, oldFilePath);
-  else if (takesFinishBack(e.meta, before))
+  const hasNext = store.getEntry(e.meta.next ?? "")?.deleted === 0;
+  if (finishesRepetition(e.meta, before, hasNext)) {
+    if (!addNextTask(e, journal, oldFilePath))
+      return res.status(400).json({ error: DEADLINE_WITHOUT_NEXT });
+  } else if (takesFinishBack(e.meta, before))
     takeNextTaskBack(e, journal, oldFilePath);
 
   if (date !== undefined && date !== row.date) {

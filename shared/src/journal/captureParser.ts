@@ -152,6 +152,13 @@ function extractRepeatMarker(text: string): { text: string; rule?: string } {
   return { text: out, rule };
 }
 
+/** True when `event:` comes first, or first after date and repeat markers. */
+function isEventText(input: string): boolean {
+  const withoutRule = extractRepeatMarker(input).text;
+  const withoutDeadline = extractDates(withoutRule, "!").text;
+  return /^\s*event:/i.test(extractDates(withoutDeadline, "~").text);
+}
+
 export function parseCapture(input: string): ParsedCapture {
   let priority: Priority | undefined;
   let complexity: Complexity | undefined;
@@ -160,9 +167,8 @@ export function parseCapture(input: string): ParsedCapture {
 
   // Extract !date (deadline) and ~date (follow_up)
   // An event does not repeat, so its text keeps the marker.
-  const marker = /^\s*event:/i.test(input)
-    ? { text: input }
-    : extractRepeatMarker(input);
+  const startsAsEvent = isEventText(input);
+  const marker = startsAsEvent ? { text: input } : extractRepeatMarker(input);
   const afterDeadline = extractDates(marker.text, "!");
   const afterFollowUp = extractDates(afterDeadline.text, "~");
   const deadline = afterDeadline.date;
@@ -219,7 +225,7 @@ export function parseCapture(input: string): ParsedCapture {
   const trimmed = text.replace(/\s{2,}/g, " ").trim();
   const content = trimmed.replace(/^[-*]\s*(\[[ xX]?\])/, "$1");
 
-  const isEvent = /^event:/i.test(content);
+  const isEvent = startsAsEvent || /^event:/i.test(content);
   const isTask =
     !isEvent &&
     (/^[-*]?\s*\[\s*\]/.test(content) ||

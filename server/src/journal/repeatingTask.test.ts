@@ -70,6 +70,7 @@ describe("repeating tasks", () => {
       deadline: "2027-01-01",
       follow_up: "2026-12-30",
       priority: "high",
+      complexity: "low",
       repeat: "1m",
     });
     const finished = await change(rent.id, { status: "finished" });
@@ -83,6 +84,7 @@ describe("repeating tasks", () => {
       deadline: "2027-02-01",
       follow_up: "2027-01-30",
       priority: "high",
+      complexity: "low",
       repeat: "1m",
     });
   });
@@ -156,6 +158,33 @@ describe("repeating tasks", () => {
     expect((await fetch(`${baseUrl}/${next.id}`)).status).toBe(200);
   });
 
+  it("goes on when the owner deleted the next task and finishes again", async () => {
+    const rent = await create({ deadline: "2027-01-01", repeat: "1m" });
+    await change(rent.id, { status: "finished" });
+    const [next] = await openTasks();
+    await change(next.id, { status: "ongoing" });
+    await change(rent.id, { status: "open" });
+    await fetch(`${baseUrl}/${next.id}`, { method: "DELETE" });
+    await change(rent.id, { status: "finished" });
+    expect((await openTasks()).map((t) => t.deadline)).toEqual(["2027-02-01"]);
+  });
+
+  it("writes the next task first, so a failed write never ends the repetition", async () => {
+    const rent = await create({ deadline: "2027-01-01", repeat: "1m" });
+    // The finished task moves to a day whose file cannot be written.
+    fs.mkdirSync(path.join(root, "journal", "2026"), { recursive: true });
+    fs.mkdirSync(dayFile("2026-12-01"));
+    const res = await fetch(`${baseUrl}/${rent.id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status: "finished", date: "2026-12-01" }),
+    });
+    expect(res.status).toBe(500);
+    const text = fs.readFileSync(dayFile(TODAY), "utf-8");
+    expect(text).toContain("deadline=2027-01-01");
+    expect(text).toContain("deadline=2027-02-01");
+  });
+
   it("finishes and moves a task in one change", async () => {
     const rent = await create({
       date: "2026-12-20",
@@ -221,17 +250,47 @@ describe("repeating tasks", () => {
     );
   });
 
-  it("keeps a hand-written value that is no rule", async () => {
-    const task = await create({ deadline: TODAY, repeat: "1m" });
+  /** Changes the day file of today by hand, as the owner in an editor. */
+  async function editByHand(from: string, to: string) {
     const file = dayFile(TODAY);
     const text = fs.readFileSync(file, "utf-8");
-    fs.writeFileSync(file, text.replace("repeat=1m", "repeat=sometimes"));
+    fs.writeFileSync(file, text.replace(from, to));
     const { indexJournalFile } = await import("./indexer.ts");
     indexJournalFile(file);
+  }
+
+  it("creates no next task for a finish by hand", async () => {
+    const task = await create({ deadline: TODAY, repeat: "1m" });
+    await editByHand("status=open", "status=finished");
+    expect(store.getEntry(task.id)?.status).toBe("finished");
+    expect(await openTasks()).toEqual([]);
+  });
+
+  it("keeps a hand-written rule on a note, which does not repeat", async () => {
+    const note = await create({ type: "note" });
+    await editByHand("status=open", "repeat=1m status=open");
+    const changed = await change(note.id, { priority: "high" });
+    expect(changed).toMatchObject({ repeat: null, deadline: null });
+    expect(fs.readFileSync(dayFile(TODAY), "utf-8")).toContain("repeat=1m");
+  });
+
+  it("refuses a finish with a hand-written deadline that is no date", async () => {
+    const task = await create({ deadline: TODAY, repeat: "1m" });
+    await editByHand(`deadline=${TODAY}`, "deadline=soon");
+    const res = await send("PUT", `/${task.id}`, { status: "finished" });
+    expect(res.status).toBe(400);
+    expect((await openTasks()).map((t) => t.id)).toEqual([task.id]);
+  });
+
+  it("keeps a hand-written value that is no rule", async () => {
+    const task = await create({ deadline: TODAY, repeat: "1m" });
+    await editByHand("repeat=1m", "repeat=sometimes");
     const finished = await change(task.id, { status: "finished" });
     expect(finished.repeat).toBeNull();
     expect(await openTasks()).toEqual([]);
-    expect(fs.readFileSync(file, "utf-8")).toContain("repeat=sometimes");
+    expect(fs.readFileSync(dayFile(TODAY), "utf-8")).toContain(
+      "repeat=sometimes",
+    );
   });
 
   describe("from the capture bar", () => {

@@ -30,4 +30,18 @@ What the owner sees:
 - ux-ui-design: a native select with a label, so a keyboard reaches it. An icon and a text show the repetition, not only a colour. All texts are German and English.
 - api-design: `PUT /api/entries/:id` with `status: finished` answers the finished entry as before, and the client reads its lists again. A wrong `repeat` answers `400`. An unknown entry answers `404` as before.
 - observability: the owner sees a wrong value as an error at the control. No new log line.
-- performance: one more read and write of one day file when the owner finishes a repeating task. `dueUntil` filters the rows in memory as the other filters do.
+- performance: one more write and up to two reads of one day file when the owner finishes a repeating task. `dueUntil` filters the rows in memory as the other filters do.
+
+## Develop
+
+The rule and its calculation stand in `shared/src/journal/repeatRule.ts`, the next task in `server/src/journal/repeatingTask.ts` and the routes, and the select in `client/src/journal/components/RepeatSelect.tsx`. The demo data has one repeating task. node: the language skill for the TypeScript files. `r-review` runs the gates.
+
+- Decided: a phrase such as "every month" counts at the start or the end of a text of one line, because the owner wants to enter "pay rent every month" as it stands. If wrong: a note becomes a task, which the capture bar shows and the owner changes on the card.
+- Decided: a rule without a deadline starts today, because a repetition needs a first day. If wrong: the owner changes the deadline on the card.
+- Decided: the page Heute shows all overdue tasks, and no overdue note or event, because those cannot be finished. If wrong: the page is longer, or an overdue note stays hidden.
+- Decided: a finished task shows no select, because its rule already moved to the next task. If wrong: the owner looks for it on the finished card.
+- Decided: the calendar shows only the next date of a repetition, because OrgMe stores no later one. If wrong: the owner does not see a later date in the month view.
+
+## Review
+
+Not invoked yet.

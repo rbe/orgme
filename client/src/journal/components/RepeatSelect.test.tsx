@@ -126,6 +126,15 @@ describe("the repetition in the capture bar", () => {
     ).toBeTruthy();
   });
 
+  it("turns the repetition off for an event", async () => {
+    renderWithClient(<CaptureBar />);
+    fireEvent.click(screen.getByLabelText("Weitere Optionen anzeigen"));
+    fireEvent.change(repeatSelect()!, { target: { value: "2w" } });
+    await capture("event: choir");
+    expect(sent[0]).toMatchObject({ type: "event" });
+    expect(sent[0]).not.toHaveProperty("repeat");
+  });
+
   it("makes a task of a text with a chosen repetition", async () => {
     renderWithClient(<CaptureBar />);
     fireEvent.click(screen.getByLabelText("Weitere Optionen anzeigen"));

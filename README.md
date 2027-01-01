@@ -80,21 +80,21 @@ make run            # starts the pod with your own data again
 
 All data belongs together: Alex Muster gets a new kitchen from Tom Berger, and writes invoices for photos and courses.
 
-| Place                              | What it holds                                                                                                                |
-| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Journal, todos, calendar           | Notes, tasks, a repeating task, and events from 40 days ago to 16 days ahead, people, topics, and one entry in the recycle bin                 |
-| Finance                            | Twelve months of a checking account, a credit card, and a depot, with a rent rule. The last 7 days are not imported yet      |
-| Reelbox                            | Downloads with and without a transcript, to send to emailtodisk                                                              |
-| EmailToDisk                        | An archive of mails and chats with their summaries                                                                           |
-| Dashboard                          | A board with systems and links in four subjects                                                                              |
-| Ernährung                          | Six weeks of meals and symptoms with two patterns to find, and a food planner with two flats, two recipes, and three weeks   |
-| Rechnungen                         | Two senders with a template each, two sent invoices (one is overdue), three drafts without a PDF, and one gap in the numbers |
-| `build/demo/to-import/dashboard`   | Bookmarks of a browser. One is on the board already                                                                          |
-| `build/demo/to-import/ernaehrung`  | Older meals as CSV. One row is not valid on purpose                                                                          |
-| `build/demo/to-import/erechnung`   | The invoice TB-117 as a ZUGFeRD PDF, and a PDF without XML                                                                   |
-| `build/demo/to-import/odisee26`    | The two invoice templates, to upload one in the settings of the invoices                                                     |
-| `build/demo/to-import/finance`     | The latest bank files. They overlap the stored bookings by 7 days. `girokonto-abgeschnitten.xml` is damaged on purpose       |
-| `build/demo/to-import/emailtodisk` | A chat with a voice message, and documents                                                                                   |
+| Place                              | What it holds                                                                                                                  |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Journal, todos, calendar           | Notes, tasks, a repeating task, and events from 40 days ago to 16 days ahead, people, topics, and one entry in the recycle bin |
+| Finance                            | Twelve months of a checking account, a credit card, and a depot, with a rent rule. The last 7 days are not imported yet        |
+| Reelbox                            | Downloads with and without a transcript, to send to emailtodisk                                                                |
+| EmailToDisk                        | An archive of mails and chats with their summaries                                                                             |
+| Dashboard                          | A board with systems and links in four subjects                                                                                |
+| Ernährung                          | Six weeks of meals and symptoms with two patterns to find, and a food planner with two flats, two recipes, and three weeks     |
+| Rechnungen                         | Two senders with a template each, two sent invoices (one is overdue), three drafts without a PDF, and one gap in the numbers   |
+| `build/demo/to-import/dashboard`   | Bookmarks of a browser. One is on the board already                                                                            |
+| `build/demo/to-import/ernaehrung`  | Older meals as CSV. One row is not valid on purpose                                                                            |
+| `build/demo/to-import/erechnung`   | The invoice TB-117 as a ZUGFeRD PDF, and a PDF without XML                                                                     |
+| `build/demo/to-import/odisee26`    | The two invoice templates, to upload one in the settings of the invoices                                                       |
+| `build/demo/to-import/finance`     | The latest bank files. They overlap the stored bookings by 7 days. `girokonto-abgeschnitten.xml` is damaged on purpose         |
+| `build/demo/to-import/emailtodisk` | A chat with a voice message, and documents                                                                                     |
 
 ## Verify (same idea as CI)
 

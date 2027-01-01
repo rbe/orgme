@@ -13,11 +13,19 @@ const ONE: Record<Language, Record<RepeatUnit, string>> = {
 };
 
 const MANY: Record<Language, Record<RepeatUnit, string>> = {
-  de: { d: "Tage", w: "Wochen", m: "Monate", y: "Jahre" },
-  en: { d: "days", w: "weeks", m: "months", y: "years" },
+  de: {
+    d: "alle {count} Tage",
+    w: "alle {count} Wochen",
+    m: "alle {count} Monate",
+    y: "alle {count} Jahre",
+  },
+  en: {
+    d: "every {count} days",
+    w: "every {count} weeks",
+    m: "every {count} months",
+    y: "every {count} years",
+  },
 };
-
-const EVERY: Record<Language, string> = { de: "alle", en: "every" };
 
 export const NO_REPEAT: Record<Language, string> = {
   de: "Einmalig",
@@ -30,5 +38,5 @@ export function repeatText(rule: string, language: Language): string {
   if (!parsed) return rule;
   const { count, unit } = parsed;
   if (count === 1) return ONE[language][unit];
-  return `${EVERY[language]} ${count} ${MANY[language][unit]}`;
+  return MANY[language][unit].replace("{count}", String(count));
 }

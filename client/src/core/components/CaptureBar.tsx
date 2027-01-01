@@ -77,7 +77,7 @@ export function aiDetectedLine(
 }
 
 /** The line after a save of a repeating task, as the owner may not have meant one. */
-export function repeatSavedLine(
+function repeatSavedLine(
   entry: CreatedEntry,
   language: Language,
 ): string | null {
@@ -448,7 +448,10 @@ export const CaptureBar = forwardRef<CaptureBarHandle>(
         complexity: exComplexity || parsed.complexity || undefined,
         deadline: exDeadline || parsed.deadline || undefined,
         follow_up: exFollowUp || parsed.follow_up || undefined,
-        repeat: exRepeat || parsed.repeat || undefined,
+        repeat:
+          parsed.type === "event"
+            ? undefined
+            : exRepeat || parsed.repeat || undefined,
         assigneeIds: allAssigneeIds,
         mentionIds: allMentionIds,
       });
@@ -482,6 +485,8 @@ export const CaptureBar = forwardRef<CaptureBarHandle>(
         '<span class="cbar-hl-inner-caret">^$1</span>',
       );
 
+    // An event does not repeat, so its field is off.
+    const isEvent = parseCapture(value).type === "event";
     const showAc = !!acContext;
     const isMe =
       acContext?.sigil === "@" &&
@@ -517,7 +522,8 @@ export const CaptureBar = forwardRef<CaptureBarHandle>(
             <label className="design-view-field">
               {t("repeat")}
               <select
-                value={exRepeat}
+                value={isEvent ? "" : exRepeat}
+                disabled={isEvent}
                 onChange={(e) => setExRepeat(e.target.value)}
               >
                 <RepeatOptions rule={exRepeat} />

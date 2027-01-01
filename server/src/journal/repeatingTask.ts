@@ -9,6 +9,7 @@ import {
   nextDeadline,
   plainRepeatRule,
 } from "../../../shared/src/journal/repeatRule.ts";
+import { isDateKey } from "../../../shared/src/kernel/dateKey.ts";
 import type { EntryMeta, ParsedJournalEntry } from "./markdown.ts";
 
 /** What `PUT /api/entries/:id` says about the repetition. */
@@ -47,17 +48,18 @@ export function settleRepeatRule(
   else meta.deadline = today;
 }
 
-/** True when the change finishes a repeating task that has no next task yet. */
+/** True when the change finishes a repeating task that has no next task yet. `hasNext` is false when that task is in the recycle bin or gone. */
 export function finishesRepetition(
   meta: EntryMeta,
   before: EntryMeta,
+  hasNext: boolean,
 ): boolean {
   return (
     meta.type === "task" &&
     before.status !== "finished" &&
     meta.status === "finished" &&
     isRepeatRule(meta.repeat) &&
-    !meta.next
+    !hasNext
   );
 }
 
@@ -73,18 +75,31 @@ export function takesFinishBack(meta: EntryMeta, before: EntryMeta): boolean {
 
 /** The ticked boxes of a checklist are empty again in the next task. */
 function withEmptyBoxes(content: string): string {
-  return content.replace(/^(\s*(?:[-*]\s*)?)\[[xX]\]/gm, "$1[ ]");
+  return content.replace(/^([ \t]*(?:[-*][ \t]*)?)\[[xX]\]/gm, "$1[ ]");
 }
 
-/** The task that follows the finished `task`, or `null` without a rule. */
+/** A hand-written follow-up that is no date stays as it is. */
+function movedFollowUp(
+  followUp: string | undefined,
+  from: string,
+  to: string,
+): string | undefined {
+  return isDateKey(followUp) ? moveWithDeadline(followUp, from, to) : followUp;
+}
+
+/**
+ * The task that follows the finished `task`, or `null` when no next deadline
+ * can be calculated, as for a hand-written `deadline=soon`.
+ */
 export function nextTaskOf(
   task: ParsedJournalEntry,
   id: string,
   time: string,
 ): ParsedJournalEntry | null {
   const { repeat, deadline, follow_up } = task.meta;
-  const next = repeat && deadline ? nextDeadline(deadline, repeat) : null;
-  if (!next || !deadline) return null;
+  if (!repeat || !isDateKey(deadline)) return null;
+  const next = nextDeadline(deadline, repeat);
+  if (!next || !isDateKey(next.deadline)) return null;
   return {
     meta: {
       ...task.meta,
@@ -94,8 +109,7 @@ export function nextTaskOf(
       next: undefined,
       deadline: next.deadline,
       repeat: next.repeat,
-      follow_up:
-        follow_up && moveWithDeadline(follow_up, deadline, next.deadline),
+      follow_up: movedFollowUp(follow_up, deadline, next.deadline),
     },
     content: withEmptyBoxes(task.content),
   };

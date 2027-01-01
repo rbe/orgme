@@ -1,4 +1,5 @@
 // id: ADR-0011
+// id: ADR-2027-01-01-6ey
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { getAutocompleteContext, parseCapture } from "./captureParser.ts";
@@ -214,6 +215,58 @@ describe("ORGME-MENTION-UNICODE: mentions take letters and digits of any script"
       sigil: "@",
       query: "Jü",
       start: 6,
+    });
+  });
+});
+
+describe("parseCapture with a repetition", () => {
+  it.each([
+    ["Pay rent !monthly", "1m"],
+    ["Blumen gießen !wöchentlich", "1w"],
+    ["Blumen gießen !täglich", "1d"],
+    ["Trash !2w", "2w"],
+  ])("makes a task of %s and takes the marker out", (text, repeat) => {
+    const parsed = parseCapture(text);
+    expect(parsed).toMatchObject({ type: "task", repeat });
+    expect(parsed.content).not.toContain("!");
+  });
+
+  it("reads a repetition and a deadline together", () => {
+    expect(parseCapture("Pay rent !monthly !2027-02-01")).toMatchObject({
+      content: "Pay rent",
+      repeat: "1m",
+      deadline: "2027-02-01",
+    });
+  });
+
+  it("keeps a phrase in the text and leaves the type to the server", () => {
+    expect(parseCapture("pay rent every month")).toMatchObject({
+      content: "pay rent every month",
+      type: "note",
+      repeat: "1m",
+    });
+  });
+
+  it("gives an event no repetition and keeps its text", () => {
+    const parsed = parseCapture("event: choir !weekly every week");
+    expect(parsed.type).toBe("event");
+    expect(parsed.repeat).toBeUndefined();
+    expect(parsed.content).toBe("event: choir !weekly every week");
+  });
+
+  it.each(["!weekly event: choir", "!2027-02-01 event: choir !weekly"])(
+    "keeps the marker of the event %s",
+    (text) => {
+      expect(parseCapture(text)).toMatchObject({ type: "event" });
+      expect(parseCapture(text).repeat).toBeUndefined();
+      expect(parseCapture(text).content).toContain("!weekly");
+    },
+  );
+
+  it("reads a repetition before a task marker", () => {
+    expect(parseCapture("!weekly todo: trash")).toMatchObject({
+      type: "task",
+      repeat: "1w",
     });
   });
 });

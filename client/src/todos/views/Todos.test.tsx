@@ -153,8 +153,8 @@ describe("Todos", () => {
     ]);
     renderTodos();
     await screen.findByText("Viel Wert");
-    const order = [...lane("Offen").querySelectorAll(".todo-move select")].map((el) =>
-      el.getAttribute("aria-label"),
+    const order = [...lane("Offen").querySelectorAll(".todo-move select")].map(
+      (el) => el.getAttribute("aria-label"),
     );
     expect(order).toEqual([
       "Spalte ändern für „Viel Wert“",
