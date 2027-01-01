@@ -1,4 +1,4 @@
-// id: ADR-2027-01-01-6ey
+// id: ADR-2027-01-01-6ey ADR-2027-01-01-z9a
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import express from "express";
 import fs from "fs";
@@ -438,5 +438,22 @@ describe("repeating tasks", () => {
     const due = (await res.json()) as Entry[];
     expect(due.map((t) => t.content).sort()).toEqual(["edge", "old"]);
     expect((await fetch(`${baseUrl}?dueUntil=soon`)).status).toBe(400);
+  });
+
+  it("lists with followUpUntil what is not finished and has a follow-up until that day", async () => {
+    await create({ content: "old", type: "note", follow_up: "2027-01-03" });
+    await create({ content: "edge", type: "task", follow_up: "2027-01-04" });
+    await create({ content: "later", follow_up: "2027-01-05" });
+    await create({ content: "only a deadline", deadline: "2027-01-02" });
+    const done = await create({
+      content: "done",
+      type: "task",
+      follow_up: "2027-01-02",
+    });
+    await change(done.id, { status: "finished" });
+    const res = await fetch(`${baseUrl}?followUpUntil=2027-01-04`);
+    const due = (await res.json()) as Entry[];
+    expect(due.map((t) => t.content).sort()).toEqual(["edge", "old"]);
+    expect((await fetch(`${baseUrl}?followUpUntil=soon`)).status).toBe(400);
   });
 });

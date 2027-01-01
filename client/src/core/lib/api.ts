@@ -262,6 +262,8 @@ export const api = {
       deadline?: string;
       /** Not finished, and due on this day or before. */
       dueUntil?: string;
+      /** Not finished, and with a follow-up on this day or before. */
+      followUpUntil?: string;
       entityId?: string;
       type?: EntryType;
       status?: TaskStatus;

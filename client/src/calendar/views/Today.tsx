@@ -10,10 +10,11 @@ import {
   formatDate,
   todayStr,
 } from "../../../../shared/src/journal/journalDates.ts";
-import { addDaysToKey } from "../../../../shared/src/kernel/dateKey.ts";
 import { DAY_TEXTS } from "../lib/dayTexts.ts";
+import { dueEntriesQuery, type DueEntries } from "../lib/dueToday.ts";
 
 const REFRESH_MS = 15_000;
+const NOTHING_DUE: DueEntries = { overdue: [], dueToday: [], followUps: [] };
 
 function EntryStack({ entries }: { entries: Entry[] }) {
   return (
@@ -59,13 +60,11 @@ function CapturedToday({ entries }: { entries: Entry[] }) {
 
 function TodayEntries({
   captured,
-  overdue,
   due,
   complete,
 }: {
   captured: Entry[];
-  overdue: Entry[];
-  due: Entry[];
+  due: DueEntries;
   /** False when one of the reads failed. Then no text says "nothing". */
   complete: boolean;
 }) {
@@ -73,22 +72,23 @@ function TodayEntries({
   const events = captured.filter((e) => e.type === "event");
   // An event of today that is also due today shows once, as an event.
   const eventIds = new Set(events.map((e) => e.id));
-  const open = due.filter(
-    (e) => e.status !== "finished" && !eventIds.has(e.id),
-  );
-  // What stands under "due today" is not listed a second time below it. That
-  // holds for each repeating task that OrgMe adds today.
-  const openIds = new Set(open.map((e) => e.id));
-  const alsoCaptured = captured.filter((e) => !openIds.has(e.id));
-  const nothingDue =
-    overdue.length === 0 && open.length === 0 && events.length === 0;
+  const isNoEvent = (e: Entry) => !eventIds.has(e.id);
+  const open = due.dueToday.filter(isNoEvent);
+  const followUps = due.followUps.filter(isNoEvent);
+  // What stands in a section is not listed a second time below it. That holds
+  // for each repeating task that OrgMe adds today.
+  const shown = [...due.overdue, ...open, ...followUps];
+  const shownIds = new Set(shown.map((e) => e.id));
+  const alsoCaptured = captured.filter((e) => !shownIds.has(e.id));
+  const nothingDue = shown.length === 0 && events.length === 0;
 
   if (complete && nothingDue && captured.length === 0)
     return <EmptyState>{t("nothingToday")}</EmptyState>;
   return (
     <>
-      <TodaySection title={t("overdue")} entries={overdue} />
+      <TodaySection title={t("overdue")} entries={due.overdue} />
       <TodaySection title={t("dueToday")} entries={open} />
+      <TodaySection title={t("followUps")} entries={followUps} />
       <TodaySection title={t("events")} entries={events} />
       {complete && nothingDue && <EmptyState>{t("nothingDue")}</EmptyState>}
       {alsoCaptured.length > 0 && <CapturedToday entries={alsoCaptured} />}
@@ -106,30 +106,21 @@ function TodayPage() {
     refetchInterval: REFRESH_MS,
   });
   const due = useQuery({
-    queryKey: ["entries", "deadline", today],
-    queryFn: () => api.entries.list({ deadline: today }),
-    refetchInterval: REFRESH_MS,
-  });
-  // Only tasks: a note or an event has no way to be finished.
-  const overdue = useQuery({
-    queryKey: ["entries", "overdue", today],
-    queryFn: () =>
-      api.entries.list({ type: "task", dueUntil: addDaysToKey(today, -1) }),
+    ...dueEntriesQuery(today),
     refetchInterval: REFRESH_MS,
   });
 
-  const complete = !!captured.data && !!due.data && !!overdue.data;
+  const complete = !!captured.data && !!due.data;
 
   function reload() {
     void captured.refetch();
     void due.refetch();
-    void overdue.refetch();
   }
 
   return (
     <div className="today-page">
       <PageHead title={t("today")} sub={formatDate(today, language)} />
-      {captured.isLoading || due.isLoading || overdue.isLoading ? (
+      {captured.isLoading || due.isLoading ? (
         <p role="status">{t("loading")}</p>
       ) : (
         <>
@@ -140,8 +131,7 @@ function TodayPage() {
           )}
           <TodayEntries
             captured={captured.data ?? []}
-            overdue={overdue.data ?? []}
-            due={due.data ?? []}
+            due={due.data ?? NOTHING_DUE}
             complete={complete}
           />
         </>
@@ -150,7 +140,7 @@ function TodayPage() {
   );
 }
 
-/** „Heute“: what is overdue, what is due today, the events of today, and what came in today. */
+/** „Heute“: what is overdue, what is due today, the follow-ups, the events of today, and what came in today. */
 export function Today() {
   return (
     <DesignView>

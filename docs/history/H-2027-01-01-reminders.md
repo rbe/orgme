@@ -25,7 +25,11 @@ The page Heute lists the follow-ups that are due, and the browser shows one mess
 
 ## Develop
 
-Not invoked yet.
+`client/src/calendar/lib/dueToday.ts` reads what is due, `useDailyReminder.ts` shows the message, `reminderChoice.ts` keeps the choice of the browser, and `ReminderSettings.tsx` holds the switch. `stripMarkdown` moved from `EntryCard.tsx` to `client/src/journal/lib/plainText.ts`, because the message needs it too. One follow-up of the demo data is now due today. node: the language skill for the TypeScript files. `r-review` runs the gates.
+
+- Decided: one message a day at 8:00, because a task has no time of day. If wrong: the hour is one constant in `useDailyReminder.ts`.
+- Decided: a follow-up of an earlier day stays on Heute, also on a note, because a missed follow-up must not vanish. If wrong: the owner removes the follow-up on the card.
+- Decided: the message shows texts and not only a number, because the owner asked to be reminded of a task. If wrong: the owner turns the switch off, or the message shows the number only.
 
 ## Review
 

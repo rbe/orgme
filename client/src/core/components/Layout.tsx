@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { AssistantPanel } from "../../ai/components/AssistantPanel.tsx";
 import { AssistantPanelProvider } from "../../ai/lib/assistantPanel.tsx";
 import { subsystemNavGroups } from "../../subsystems/lib/navGroups.ts";
+import { useDailyReminder } from "../../calendar/lib/useDailyReminder.ts";
 import { useSubsystems } from "../../subsystems/lib/useSubsystems.ts";
 import { api } from "../lib/api.ts";
 import { useLanguage } from "../lib/language.ts";
@@ -55,6 +56,7 @@ function Shell() {
     queryKey: ["settings"],
     queryFn: api.settings.get,
   });
+  useDailyReminder();
   const { data: subsystemList } = useSubsystems();
   const navRef = useRef<HTMLElement>(null);
   const drawerButtonRef = useRef<HTMLButtonElement>(null);
