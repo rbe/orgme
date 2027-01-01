@@ -49,7 +49,7 @@
     "@modelcontextprotocol/sdk": "1.32.1",
     "@rbe/finance": "github:rbe/finance#v0.1.1",
     "@rbe/orgme-ai": "github:rbe/orgme-ai#v0.7.0",
-    "@rbe/orgme-contract": "github:rbe/orgme-contract#b585b7c446d20b8597f30be1c46c0027f57ad5eb",
+    "@rbe/orgme-contract": "github:rbe/orgme-contract#v0.21.0",
     "@rbe/orgme-ui": "github:rbe/orgme-ui#v0.1.2",
     "@tanstack/react-query": "^5.45.1",
     "bookmarks": "github:rbe/bookmarks#v3.0.0",
