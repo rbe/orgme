@@ -43,7 +43,7 @@ The day file holds the length and the place of an event, and the calendar, the p
 
 ## Review
 
-The review read the whole diff. Six check agents and `r-reviewer` worked in parallel, and `r-reviewer` read the fixes a second time. The first read had ten larger findings, and the second one five. All are fixed in this change, except the one case that ADR-2027-01-01-rs6 rule 10 names.
+The review read the whole diff. Six check agents and `r-reviewer` worked in parallel, and `r-reviewer` read the fixes a second time. The first read had ten larger findings, and the second one five. All are fixed in this change, except the one case that [ADR-2027-01-01-rs6](../adr/ADR-2027-01-01-rs6.md) rule 10 names.
 
 - api-design: three findings, fixed. A failure of `tsdav` answered 500 and now answers 502, one refused event stopped the sync and is now named, and the route list names the routes that answer 409.
 - observability: five findings, fixed. The log now has the method and the status of a refused request, and the place where an event failed, without its text. The start prints the settings folder.
@@ -64,4 +64,4 @@ The review read the whole diff. Six check agents and `r-reviewer` worked in para
 - plan: proven: the settings, the button, the conflicts, and the dates on Kalender and Heute, `ICloud.test.tsx` and `EventFields.test.tsx`.
 - plan: proven: the containers mount the settings folder, `make -n run` prints the mount.
 - regression: none, this change fixes no fault.
-- Left alone: nothing ran against iCloud itself. The first sync of the owner is that test. The password is not encrypted yet, W-2027-01-01-8wm.
+- Left alone: nothing ran against iCloud itself. The first sync of the owner is that test. The password is not encrypted yet, [W-2027-01-01-8wm](../roadmap/W-2027-01-01-8wm.md).

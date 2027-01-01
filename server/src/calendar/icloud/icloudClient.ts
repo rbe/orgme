@@ -140,7 +140,7 @@ export function createICloudClient(login: ICloudLogin, server: CalendarServer) {
   async function matchingUrls(
     calendar: string,
     condition: object,
-    failure = unexpectedAnswer,
+    failure: () => Error = unexpectedAnswer,
   ) {
     const events = { _attributes: { name: "VEVENT" }, ...condition };
     const filter = {
