@@ -25,6 +25,7 @@ import type {
 import {
   createAiServiceTools,
   NOT_CONFIRMED,
+  sourcesOf,
   TOOL_FAILED,
 } from "./aiServiceTools.ts";
 import { ACTION_GONE } from "./agentRoutes.ts";
@@ -91,9 +92,11 @@ beforeAll(async () => {
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "orgme-ai-tools-"));
   const { initStore } = await import("../core/store.ts");
   store = initStore(dataDir);
+  const { aiRouter } = await import("./routes.ts");
   const { agentRouter } = await import("./agentRoutes.ts");
   const server = express();
   server.use(express.json());
+  server.use("/api/ai", aiRouter);
   server.use("/api/ai", agentRouter);
   app = await new Promise((resolve) => {
     const s = server.listen(0, "127.0.0.1", () => resolve(s));
@@ -262,7 +265,9 @@ describe("a tool of the AI service on this machine", () => {
 
     expect(toolResult()).toBe(text);
     expect(events.at(-1)!.type).toBe("done");
-    expect(JSON.stringify(errorSpy.mock.calls)).not.toContain("garten");
+    const log = JSON.stringify(errorSpy.mock.calls);
+    expect(log).not.toMatch(/garten|secret detail/);
+    expect(log.includes(`status ${reply.status}`)).toBe(reply.status !== 200);
   });
 });
 
@@ -270,6 +275,46 @@ describe("the list of the tools", () => {
   it("has the prefix ai_, so no name is one of OrgMe or of a subsystem", async () => {
     await ask("names");
     expect(offered()).toEqual(["ai_brave_search", "ai_memory_read"]);
+  });
+
+  it("gives the model the schema of an MCP server as it is, and leaves the check to the server", async () => {
+    const input = {
+      $id: "no address",
+      id: "own",
+      ...textInput("query"),
+      properties: { query: { type: "string", pattern: "^[\\w-.]+$" } },
+    };
+    ai.tools = [{ ...memory, input }];
+    ai.script = [{ tool: "ai_memory_read", args: { query: "a-b" } }];
+    await ask("schema");
+
+    const { id: _id, ...sent } = input;
+    expect(ai.questions[0]!.body.tools).toContainEqual(
+      expect.objectContaining({
+        function: expect.objectContaining({
+          name: "ai_memory_read",
+          parameters: expect.objectContaining(sent),
+        }),
+      }),
+    );
+    expect(ai.toolCalls[0]!.body).toEqual({ query: "a-b" });
+  });
+
+  it("names each source once for the text above the chat", () => {
+    expect(
+      sourcesOf([fetchPage, memory, { ...memory, name: "memory_write" }]),
+    ).toEqual(["web", "memory"]);
+    expect(sourcesOf([ownServer])).toEqual(["wetter"]);
+  });
+
+  it("goes to the browser as sources, and as null when it does not load", async () => {
+    const sources = async () =>
+      (await (await fetch(`${base}/tools`)).json()) as unknown;
+    expect(await sources()).toEqual({ sources: ["brave", "memory"] });
+    ai.tools = null;
+    expect(await sources()).toEqual({ sources: [] });
+    ai.tools = [{ ...search, path: "nowhere" }];
+    expect(await sources()).toEqual({ sources: null });
   });
 
   it("is empty for a service of an older version, without a log line", async () => {
@@ -360,6 +405,18 @@ describe("the dialog", () => {
     await expect(call).rejects.toThrow();
     expect((await answerDialog(shown[0]!.id, "confirm")).status).toBe(404);
     expect(ai.toolCalls).toEqual([]);
+  });
+
+  it("ends its wait when the time passed while the computer slept", async () => {
+    const { shown, made } = toolsWith([search]);
+    const call = made[0]!.invoke({ query: "x" });
+    await expect.poll(() => shown.length).toBe(1);
+
+    // The clock is ahead, and the timer did not run yet.
+    const late = Date.now() + 11 * 60 * 1000;
+    expect(takePendingAction(shown[0]!.id, late)).toBeNull();
+
+    expect(await call).toBe(NOT_CONFIRMED.expired);
   });
 
   it("does not show when the answer is stopped already", async () => {

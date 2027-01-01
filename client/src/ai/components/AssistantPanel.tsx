@@ -72,7 +72,9 @@ export function AssistantPanel() {
   const offLine = subsystems && assistantOffLine(subsystems.off, language);
 
   function handleKey(e: KeyboardEvent<HTMLElement>) {
-    if (e.key === "Escape") {
+    // In a dialog, Escape answers the dialog. The panel stays open.
+    const inDialog = (e.target as Element).closest('[role="dialog"]');
+    if (e.key === "Escape" && !inDialog) {
       e.stopPropagation();
       closePanel();
     }

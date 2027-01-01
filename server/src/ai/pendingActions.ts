@@ -18,8 +18,8 @@ export const PENDING_ACTION_TTL_MS = 10 * 60 * 1000;
 interface PendingAction {
   view: ConfirmAction;
   run: () => Promise<ToolAnswer>;
-  /** Tells a tool that waits inside the answer that the owner said no. */
-  onCancel?: () => void;
+  /** Tells a tool that waits inside the answer that the call is gone. */
+  onGone?: (answer: "cancelled" | "expired") => void;
   expires: number;
 }
 
@@ -27,7 +27,10 @@ const pending = new Map<string, PendingAction>();
 
 function dropExpired(now: number) {
   for (const [id, action] of pending)
-    if (action.expires <= now) pending.delete(id);
+    if (action.expires <= now) {
+      pending.delete(id);
+      action.onGone?.("expired");
+    }
 }
 
 /** Stores a call that `run` makes on confirmation, and answers what the dialog shows. */
@@ -62,7 +65,7 @@ export function takePendingAction(
 export function cancelPendingAction(id: string): void {
   const action = pending.get(id);
   pending.delete(id);
-  action?.onCancel?.();
+  action?.onGone?.("cancelled");
 }
 
 /** What the owner said to a call that waits inside the answer. */
@@ -109,7 +112,7 @@ export function waitForOwner(
         end("confirmed");
         return { status: 200, text: "" };
       },
-      onCancel: () => end("cancelled"),
+      onGone: end,
       expires: Date.now() + ttlMs,
     });
     const timer = setTimeout(() => end("expired"), ttlMs);

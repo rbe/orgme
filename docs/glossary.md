@@ -6,7 +6,7 @@ Each row is one term that the user and the agents use for one thing. `r-record` 
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
 | ADR                 | An architecture decision record: one file that states a rule for every change, with the reason.                                 | `docs/adr/`                              |
 | AI service | The program in its own container that holds the AI settings once and asks the provider for OrgMe and each subsystem. | `docs/adr/ADR-0025.md` |
-| assistant           | The in-app AI helper that answers with tools over the journal, the calendar, and the subsystems; `/mcp` offers the same tools. | `server/src/ai/assistantTools.ts`        |
+| assistant           | The in-app AI helper that answers with tools over the journal, the calendar, and the subsystems, and with those of the AI service. `/mcp` offers the tools of OrgMe and the local ones of the subsystems. | `server/src/ai/assistantTools.ts`        |
 | board               | The files under `docs/` where people and agents leave decisions, plans, and open work.                                          | `docs/`                                  |
 | CI                  | Continuous integration: the GitHub Actions workflow that runs the `make` targets and publishes the container image.             | `docs/pipeline-rules.md`                 |
 | data root           | The one folder that holds all OrgMe data, set by `ORGME_DATADIR` or `--data-dir`, with `~/Documents/OrgMe` as the default.      | `server/src/core/orgMeBootstrapRoot.ts`  |

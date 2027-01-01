@@ -122,6 +122,10 @@ Invoices with rbe/erechnung and rbe/odisee26 ([ADR-2026-12-19-pr2](../../../docs
 
 - **Body:** `{ messages, system? }`. **200** → `{ content, model }`. **400** — no message. **422** — no AI is set for OrgMe. **502** — any other failure, with a German text of `AI_FAILURE_TEXT`.
 
+## `GET /api/ai/tools`
+
+- **200** — `{ sources }`: where the tools of the AI service come from that the assistant has now (`web`, `brave`, `memory`, or the name of an MCP server), `[]` for none, `null` when the list does not load.
+
 ## `/api/ai/service`
 
 - Forwards to the AI service with the token of OrgMe, for the settings page of `@rbe/orgme-ai/ui`: `GET` and `PUT /settings`, `POST /settings/models`, `POST /settings/test`, `GET` and `PUT /settings/tools`, `POST /settings/tools/load`. The bodies are in `shared/openapi.json` of `rbe/orgme-ai`. **404** — any other method or path. **413** — a body over 64 KiB. **502** — the service does not answer. **504** — no answer in 3 minutes.

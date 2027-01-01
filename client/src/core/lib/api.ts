@@ -54,10 +54,7 @@ export type {
   SubsystemTimelineResult,
 } from "../../../../shared/src/kernel/types.ts";
 
-import type {
-  AiServiceSettings,
-  AiServiceTools,
-} from "../../ai/lib/aiServiceSettings.ts";
+import type { AiServiceSettings } from "../../ai/lib/aiServiceSettings.ts";
 import type { AiState } from "../../../../shared/src/ai/aiTypes.ts";
 import type {
   EntityType,
@@ -344,12 +341,11 @@ export const api = {
   ai: {
     /** Whether OrgMe has an AI, and who receives what goes to it. */
     status: () => req<AiState>("GET", "/ai/status"),
+    /** Where the other tools of the assistant come from. Null: the list did not load. */
+    tools: () => req<{ sources: string[] | null }>("GET", "/ai/tools"),
     /** The settings of the AI service, through the OrgMe server (ADR-0007 decision 9). */
     serviceSettings: () =>
       req<AiServiceSettings>("GET", "/ai/service/settings"),
-    /** The tools of the AI service that the owner can switch on for OrgMe. */
-    serviceTools: () =>
-      req<AiServiceTools>("GET", "/ai/service/settings/tools"),
     saveServiceSettings: (settings: AiServiceSettings) =>
       req<AiServiceSettings>("PUT", "/ai/service/settings", settings),
     serviceModels: (question: {

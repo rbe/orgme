@@ -164,7 +164,7 @@ agentRouter.post("/agent", async (req, res) => {
       ...createAssistantTools(),
       ...enabledInvoiceTools(settings.dataDir, items),
       ...subsystemTools,
-      ...createAiServiceTools(aiTools, {
+      ...createAiServiceTools(aiTools ?? [], {
         onConfirm: (action) => writeSSEEvent(res, { type: "confirm", action }),
         onExpired: (action) =>
           writeSSEEvent(res, { type: "confirm_expired", action }),

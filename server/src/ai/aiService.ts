@@ -210,30 +210,33 @@ export async function aiState(): Promise<AiState> {
 /** The failure of the list that the log has already, because each question asks for the list. */
 let loggedToolsFailure: string | null = null;
 
-function noTools(failure: string): Tool[] {
+function logToolsFailure(failure: string): null {
   if (failure !== loggedToolsFailure)
     console.error(`[ai-tools] The AI service gives no tools: ${failure}`);
   loggedToolsFailure = failure;
-  return [];
+  return null;
 }
 
 /**
- * The tools that the owner switched on for OrgMe in the AI service (rule 18).
- * A service before version 0.6.0 has no such route, so it has no tools. Never throws.
+ * The tools that the owner switched on for OrgMe in the AI service (rule 18),
+ * or null when the list does not load. A service before version 0.6.0 has no
+ * such route, so it has no tools. Never throws.
  */
-export async function toolsOfAiService(): Promise<Tool[]> {
+export async function toolsOfAiService(): Promise<Tool[] | null> {
   try {
     const answer = await askService(TOOLS_PATH, {
       signal: AbortSignal.timeout(TOOL_LIST_TIMEOUT_MS),
     });
     const body: unknown = await answer.json();
     const problems = toolListProblems(body);
-    if (problems.length > 0) return noTools(problems.join("; "));
+    if (problems.length > 0) return logToolsFailure(problems.join("; "));
     loggedToolsFailure = null;
     return (body as { tools: Tool[] }).tools;
   } catch (err) {
-    if (err instanceof AiServiceError && err.status === 404) return [];
-    return noTools(String(err));
+    if (!(err instanceof AiServiceError) || err.status !== 404)
+      return logToolsFailure(String(err));
+    loggedToolsFailure = null;
+    return [];
   }
 }
 

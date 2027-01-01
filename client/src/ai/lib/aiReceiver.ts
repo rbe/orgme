@@ -120,16 +120,16 @@ export function assistantOffLine(
   return translator(RECEIVER_TEXTS, language)("notOn", { names });
 }
 
-/** What the owner switched on for OrgMe in the AI service, or `unknown` when the list did not load. */
-export type AssistantTools =
-  | "unknown"
-  | {
-      webFetch: boolean;
-      braveSearch: boolean;
-      memory: boolean;
-      /** The names of the MCP servers. */
-      servers: string[];
-    };
+/** Where the tools of the AI service come from, or `unknown` when the list did not load. */
+export type AssistantTools = "unknown" | string[];
+
+/** The names of the built-in sources as the page KI-Einstellungen shows them. An MCP server has its own name. */
+function toolSourceName(source: string, language: Language): string {
+  const t = translator(RECEIVER_TEXTS, language);
+  if (source === "web") return t("webFetch");
+  if (source === "brave") return "Brave Search";
+  return source === "memory" ? t("memory") : source;
+}
 
 /**
  * The tools of the AI service that the assistant has: the model can pass data
@@ -141,15 +141,9 @@ export function assistantToolsLine(
 ): string | null {
   const t = translator(RECEIVER_TEXTS, language);
   if (tools === "unknown") return t("toolsUnknown");
-  const { webFetch, braveSearch, memory, servers } = tools;
-  const names = [
-    ...(webFetch ? [t("webFetch")] : []),
-    ...(braveSearch ? ["Brave Search"] : []),
-    ...(memory ? [t("memory")] : []),
-    ...servers,
-  ];
-  if (names.length === 0) return null;
+  if (tools.length === 0) return null;
+  const names = tools.map((source) => toolSourceName(source, language));
   const line = t("tools", { names: nameList(names, language) });
-  const asks = webFetch || braveSearch || servers.length > 0;
+  const asks = tools.some((source) => source !== "memory");
   return asks ? `${line} ${t("toolsAsk")}` : line;
 }

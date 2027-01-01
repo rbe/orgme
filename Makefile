@@ -209,7 +209,7 @@ SMOKE_RUN_ARGS = -e ORGME_HOST=0.0.0.0 -e ORGME_HTTPS=1 -e ORGME_DATADIR=/app/da
 # of the service on this machine mounts AI_SETTINGS_DIR, so the label z is
 # shared. On a Mac the service needs ORGME_PODMAN_MACHINE=1 to find a model
 # server of the Mac. AGENT_MEMORY_DIR holds the notes of the tool Memory, which
-# the owner can open and read. With DEMO=1 it is a folder of the demo, so the
+# the owner can open and read. With DEMO=1 a folder of the demo takes its place, so the
 # demo never reads the notes of the owner. POD_MEMBER_PREPARE sets the arguments of a member as the
 # positional parameters of the shell, because the two kinds of member differ.
 # --tz=local gives each container the time zone of this machine. Without it a
@@ -229,7 +229,8 @@ PRINT_SIGN_IN_LINK = podman run --rm --quiet --entrypoint node -e $(DATA_ENV)=/a
 AI_IMAGE ?= $(SUBSYSTEM_IMAGE_PREFIX)orgme-ai:$(SUBSYSTEM_IMAGE_TAG)
 AI_SETTINGS_DIR ?= $${XDG_CONFIG_HOME:-$$HOME/.config}/orgme-ai
 AI_DATA_DIR ?= $${XDG_STATE_HOME:-$$HOME/.local/state}/orgme-ai/$(POD)
-AGENT_MEMORY_DIR ?= $(if $(filter 1,$(DEMO)),$(DEMO_PATH)/agent-memory,$(HOME)/OrgMe/agent-memory)
+AGENT_MEMORY_DIR ?= $(HOME)/OrgMe/agent-memory
+AGENT_MEMORY_PATH = $(if $(filter 1,$(DEMO)),$(DEMO_PATH)/agent-memory,$(abspath $(AGENT_MEMORY_DIR)))
 # The subsystems that ask the AI service themselves. Each one mounts only its own client
 # folder, read only (ADR-0025 decision 15).
 AI_SUBSYSTEMS = ernaehrung emailtodisk
@@ -237,8 +238,8 @@ AI_MAC_ENV = $(if $(filter Darwin,$(shell uname -s)),-e ORGME_PODMAN_MACHINE=1)
 RUN_ARGS = --tz=local -e ORGME_HOST=0.0.0.0 -e ORGME_HTTPS=1 -e ORGME_AI_CLIENT_DIR=/ai-client -v "$(AI_DATA_DIR)/clients/orgme:/ai-client:ro,z" -e $(DATA_ENV)=/app/data -v "$(DATA_PATH):/app/data:Z"
 POD_MEMBERS_CMD = plan=$$(podman run --rm --quiet --entrypoint node -e $(DATA_ENV)=/app/data -v "$(DATA_PATH):/app/data:ro,Z" "$(LOCAL_IMAGE)" dist/pod-plan.cjs) || exit 1; echo "ai $(AI_IMAGE)"; printf '%s\n' "$$plan" | while read -r name port; do if [ -n "$$name" ]; then echo "$$name $(SUBSYSTEM_IMAGE_PREFIX)$$name:$(SUBSYSTEM_IMAGE_TAG)"; fi; done
 POD_MEMBER_PREPARE = if [ "$$name" = ai ]; then \
-	  mkdir -p "$(AI_SETTINGS_DIR)" "$(AGENT_MEMORY_DIR)" && chmod 700 "$(AI_SETTINGS_DIR)" "$(AGENT_MEMORY_DIR)" || exit 1; \
-	  set -- -v "$(AI_DATA_DIR):/data:z" -v "$(AI_SETTINGS_DIR):/settings:z" -v "$(AGENT_MEMORY_DIR):/memory:z" -e ORGME_AI_MEMORY_DIR=/memory $(AI_MAC_ENV); \
+	  mkdir -p "$(AI_SETTINGS_DIR)" "$(AGENT_MEMORY_PATH)" && chmod 700 "$(AI_SETTINGS_DIR)" "$(AGENT_MEMORY_PATH)" || exit 1; \
+	  set -- -v "$(AI_DATA_DIR):/data:z" -v "$(AI_SETTINGS_DIR):/settings:z" -v "$(AGENT_MEMORY_PATH):/memory:z" -e ORGME_AI_MEMORY_DIR=/memory $(AI_MAC_ENV); \
 	else \
 	  mkdir -p "$(DATA_PATH)/$$name" || exit 1; \
 	  set -- -v "$(DATA_PATH)/$$name:/data:Z" -e ORGME_TOKEN_FILE=/data/token; \

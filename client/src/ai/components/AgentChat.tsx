@@ -110,6 +110,7 @@ export function AgentChat({
   const storedMessages = useRef<Message[]>([]);
   const messagesRef = useRef<HTMLDivElement>(null);
   const cancelRef = useRef<(() => void) | null>(null);
+  const stopButton = useRef<HTMLButtonElement>(null);
   // The answer that runs now, for „Stopp“.
   const runningIdx = useRef<number | null>(null);
   const threadId = useRef(storedThread ?? uuidv4());
@@ -126,6 +127,15 @@ export function AgentChat({
     },
     [],
   );
+
+  // The input is off while an answer runs, so after the last dialog the
+  // keyboard goes on at „Stopp“.
+  const dialogOpen = confirmQueue.length > 0;
+  const dialogWasOpen = useRef(false);
+  useEffect(() => {
+    if (dialogWasOpen.current && !dialogOpen) stopButton.current?.focus();
+    dialogWasOpen.current = dialogOpen;
+  }, [dialogOpen]);
 
   // Escape stops a running answer; an open confirm dialog takes Escape itself.
   useEffect(() => {
@@ -471,6 +481,7 @@ export function AgentChat({
           />
           {busy ? (
             <button
+              ref={stopButton}
               type="button"
               onClick={stop}
               className="agt-send"

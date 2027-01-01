@@ -9,6 +9,7 @@ import { useLanguage } from "../../core/lib/language.ts";
 import { useAiState } from "../lib/useAiState.ts";
 import { useAssistantSubsystems } from "../lib/useAssistantSubsystems.ts";
 import { useAssistantTools } from "../lib/useAssistantTools.ts";
+import { useStaysTrue } from "../lib/useStaysTrue.ts";
 
 /**
  * The chat about one entry. It names who receives the questions (ADR-0007
@@ -21,7 +22,11 @@ export function NoteAgentChat(props: ComponentProps<typeof AgentChat>) {
   const subsystems = useAssistantSubsystems();
   const ready = ai?.state === "ready";
   const tools = useAssistantTools(ready);
-  if (!subsystems || (ready && !tools)) return null;
+  // Once shown, the chat stays, so that a text or a running answer is not lost.
+  const shown = useStaysTrue(
+    subsystems !== null && ai !== undefined && (!ready || tools !== null),
+  );
+  if (!subsystems || !shown) return null;
   const { on } = subsystems;
   const toolsLine = ready && tools && assistantToolsLine(tools, language);
   return (

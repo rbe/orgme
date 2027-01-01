@@ -16,18 +16,6 @@ export interface AiServiceSettings {
   cloudApps: Record<string, boolean>;
 }
 
-interface ToolSource {
-  apps: string[];
-}
-
-/** The tools in the AI service (`GET /settings/tools` of rbe/orgme-ai), as far as OrgMe reads them. */
-export interface AiServiceTools {
-  webFetch: ToolSource;
-  braveSearch: ToolSource & { keySet: boolean };
-  memory: ToolSource & { available: boolean };
-  servers: (ToolSource & { name: string; tools: unknown[] | null })[];
-}
-
 /** The provider that OrgMe uses: the cloud one with the switch for OrgMe on, else the local one. */
 function providerOfOrgMe(settings: AiServiceSettings) {
   const place: Place = settings.cloudApps.orgme ? "cloud" : "local";

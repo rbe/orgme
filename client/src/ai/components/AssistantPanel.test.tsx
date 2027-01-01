@@ -17,7 +17,6 @@ import {
   LOCAL_AI,
   NO_AI_SET_UP,
 } from "../testing/aiStates.ts";
-import type { AiServiceTools } from "../lib/aiServiceSettings.ts";
 import { AssistantPanel } from "./AssistantPanel.tsx";
 import { AssistantPanelProvider } from "../lib/assistantPanel.tsx";
 import { AI_STATE_QUERY_KEY } from "../lib/useAiState.ts";
@@ -36,15 +35,6 @@ const SETTINGS: AppSettings = {
   aiCaptureClassify: false,
   aiSubsystemTools: {},
 };
-
-const NO_TOOLS: AiServiceTools = {
-  webFetch: { apps: [] },
-  braveSearch: { apps: [], keySet: false },
-  memory: { apps: [], available: true },
-  servers: [],
-};
-
-const ON = ["orgme"];
 
 function json(body: unknown) {
   return {
@@ -81,14 +71,14 @@ function renderApp(
   settings: AppSettings,
   ai: AiState = LOCAL_AI,
   subsystems: ReturnType<typeof subsystem>[] | null = [],
-  tools: AiServiceTools | null = NO_TOOLS,
+  sources: string[] | null = [],
 ) {
   const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
     if (url === "/api/settings") return json(settings);
     if (url === "/api/ai/status") return json(ai);
     if (url === "/api/subsystems" && subsystems) return json({ subsystems });
-    if (url === "/api/ai/service/settings/tools" && tools) return json(tools);
+    if (url === "/api/ai/tools") return json({ sources });
     if (url.startsWith("/api/ai/agent/thread/")) return json({ exists: false });
     throw new Error(`unexpected ${url}`);
   });
@@ -210,16 +200,7 @@ describe("AssistantPanel", () => {
   const toolsLine = /^Weitere Werkzeuge, denen der Assistent/;
 
   it("names each tool of the AI service that is on, and says that it asks first", async () => {
-    renderApp(SETTINGS, LOCAL_AI, [], {
-      webFetch: { apps: ON },
-      braveSearch: { apps: ON, keySet: true },
-      memory: { apps: ON, available: true },
-      servers: [
-        { name: "wetter", apps: ON, tools: [{}] },
-        { name: "aus", apps: [], tools: [{}] },
-        { name: "leer", apps: ON, tools: null },
-      ],
-    });
+    renderApp(SETTINGS, LOCAL_AI, [], ["web", "brave", "memory", "wetter"]);
     await openPanel();
     expect((await screen.findByText(toolsLine)).textContent).toBe(
       "Weitere Werkzeuge, denen der Assistent diese Daten geben kann: Webseite lesen, Brave Search, Gedächtnis und wetter. Bevor etwas ins Internet oder an einen MCP-Server geht, fragt er.",
@@ -227,25 +208,31 @@ describe("AssistantPanel", () => {
   });
 
   it("does not speak of a question when only the memory is on", async () => {
-    renderApp(SETTINGS, LOCAL_AI, [], {
-      ...NO_TOOLS,
-      memory: { apps: ON, available: true },
-    });
+    renderApp(SETTINGS, LOCAL_AI, [], ["memory"]);
     await openPanel();
     expect((await screen.findByText(toolsLine)).textContent).toMatch(
       /Gedächtnis\.$/,
     );
   });
 
-  it("names no tool that is on and cannot work", async () => {
-    renderApp(SETTINGS, LOCAL_AI, [], {
-      ...NO_TOOLS,
-      braveSearch: { apps: ON, keySet: false },
-      memory: { apps: ON, available: false },
-    });
+  it("has no such line when no tool is on", async () => {
+    renderApp(SETTINGS);
     await openPanel();
     await screen.findByRole("textbox", { name: "Nachricht" });
     expect(screen.queryByText(toolsLine)).toBeNull();
+  });
+
+  it("stays open when Escape closes a dialog of its chat", async () => {
+    renderApp(SETTINGS);
+    await openPanel();
+    const box = await screen.findByRole("textbox", { name: "Nachricht" });
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", "dialog");
+    box.parentElement!.append(dialog);
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    expect(
+      screen.getByRole("complementary", { name: "Assistent" }),
+    ).toBeTruthy();
   });
 
   it("says so when the list of the tools does not load, and the chat works", async () => {

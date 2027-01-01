@@ -26,8 +26,8 @@ The assistant of OrgMe uses the tools that the owner switched on in the AI servi
 - security: the header for an action of the owner goes out only after „Ausführen“, and only for that one call. The browser reaches two more routes of the service, and a stored key never comes back.
 - privacy: the dialog shows each argument and the target. The text above the chat names the tools before the first question. No log line has an argument or an answer.
 - ux-ui-design: the card MCP-Server goes, and a line in the card KI-Assistent says where the tools are. German and English.
-- api-design: `ConfirmAction` gets `inAnswer`. `/api/ai/service` forwards `/settings/tools` and `/settings/tools/load`. `GET` and `POST /api/settings` lose `mcpServers`.
-- observability: a failure of the list has one log line until it changes. A failed call has one log line with the name of the tool and the code.
+- api-design: `ConfirmAction` gets `inAnswer`. `/api/ai/service` forwards `/settings/tools` and `/settings/tools/load`. `GET` and `POST /api/settings` lose `mcpServers`. `GET /api/ai/tools` is new, for the line above the chat.
+- observability: a failure of the list has one log line until it changes. A failed call has one log line with the name of the tool and the cause.
 - performance: the list is asked once for each question, at the same time as the subsystems, with a limit of 3 seconds.
 
 ## Develop
@@ -41,4 +41,16 @@ The assistant of OrgMe uses the tools that the owner switched on in the AI servi
 
 ## Review
 
-Not invoked yet.
+- gates: all six ran on the last state.
+- security: the header for an action of the owner goes out only after „Ausführen“, for that one call. Found and fixed: a relative `AGENT_MEMORY_DIR` became a volume of Podman that the owner cannot open.
+- privacy: no log line holds an argument or an answer. Found and fixed: `DEMO=1` could use the real notes when `AGENT_MEMORY_DIR` was set, and the line above the chat stayed old after a change in KI-Einstellungen.
+- ux-ui-design: found and fixed: Escape in the dialog closed the whole assistant, the keyboard lost its place after the dialog, and the chat of a note lost a typed text when the AI service started.
+- api-design: found and fixed: a service without the route looked like a list that did not load. The OrgMe server answers `GET /api/ai/tools` now, and the browser does not read the settings of the service for it.
+- observability: found and fixed: the log line of a failed call did not name the cause.
+- performance: found and fixed: the browser could wait 3 minutes for the list. It now waits as long as the question itself does, 3 seconds.
+- r-reviewer: found and fixed: LangChain refused each call of a tool whose schema has a pattern that JavaScript does not take in its strict form, and a call that waited while the computer slept did not end.
+- plan: proven: the wait inside the answer, „Abbrechen“, „Stopp“, 10 minutes, and one dialog after the other, `aiServiceTools.test.ts`.
+- plan: proven: the empty case and the error case of the list, `aiServiceTools.test.ts` and `AssistantPanel.test.tsx`.
+- plan: proven: the old MCP servers are gone, `git grep` finds only the name in the start warning.
+- regression: no fault was reported. The tests of the review findings failed on the code before the fixes as the reader showed it for three of them.
+- Left alone: the same relative folder in the Makefile of rbe/orgme-ai, because its default is absolute.
