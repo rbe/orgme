@@ -149,6 +149,22 @@ describe("ernaehrung UI package in OrgMe", () => {
     );
   });
 
+  it("mounts the fridge page of the food planner from its item in the bar", async () => {
+    const fetchMock = stubApi(ernaehrung("started"));
+    renderShell("/subsystems/ernaehrung/kuehlschrank");
+    expect(
+      await screen.findByRole("heading", { name: "Kühlschrank" }),
+    ).toBeTruthy();
+    expect(
+      await screen.findByText("Noch keine Wohnung angelegt."),
+    ).toBeTruthy();
+    const item = screen.getByRole("link", { name: "Ernährung: Kühlschrank" });
+    expect(item.getAttribute("aria-current")).toBe("page");
+    expect(fetchMock.mock.calls.map(([u]) => String(u))).toContain(
+      `${PLANNER_API}/flats`,
+    );
+  });
+
   it("marks only the item of the open page as active", async () => {
     stubApi(ernaehrung("started"));
     renderShell("/subsystems/ernaehrung/woche");

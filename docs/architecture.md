@@ -42,7 +42,7 @@ OrgMe is this repository, `rbe/orgme`. Finance was a module of OrgMe until 2026-
 | Subsystem     | Repository        | Language          | Port in the pod | Port alone | UI package in OrgMe     | Jobs                        | Optional routes  |
 | ------------- | ----------------- | ----------------- | --------------- | ---------- | ----------------------- | --------------------------- | ---------------- |
 | `dashboard`   | `rbe/dashboard`   | Node, React       | 4173            | 8445       | `dashboard/ui` v2.2.0   | none                        | none             |
-| `ernaehrung`  | `rbe/ernaehrung`  | Node, React       | 4174            | 8446       | `ernaehrung/ui` v1.6.0  | question to the AI          | none             |
+| `ernaehrung`  | `rbe/ernaehrung`  | Node, React       | 4174            | 8446       | `ernaehrung/ui` v1.7.0  | question to the AI          | none             |
 | `erechnung`   | `rbe/erechnung`   | Java              | 8082            | 8449       | `erechnung/ui` v1.5.0   | none                        | none             |
 | `finance`     | `rbe/finance`     | Node, React       | 4176            | 8452       | `@rbe/finance/ui` v0.1.1 | none                       | none             |
 | `odisee26`    | `rbe/odisee26`    | Grails, Groovy    | 8080            | 8448       | none, API only          | document generation         | none             |
