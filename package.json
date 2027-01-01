@@ -1,7 +1,7 @@
 {
   "name": "orgme",
   "private": true,
-  "version": "0.12.0",
+  "version": "0.13.0",
   "type": "module",
   "files": [
     "dist/server.cjs"
@@ -57,7 +57,7 @@
     "emailtodisk": "github:rbe/emailtodisk#v0.15.0",
     "erechnung": "github:rbe/erechnung#v1.6.1",
     "express": "^4.21.2",
-    "foodie": "github:rbe/foodie#v2.0.0",
+    "foodie": "github:rbe/foodie#v2.1.0",
     "gray-matter": "^4.0.3",
     "ical.js": "2.2.1",
     "lexical": "^0.42.0",

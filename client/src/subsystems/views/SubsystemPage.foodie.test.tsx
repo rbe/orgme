@@ -1,6 +1,6 @@
 // id: ADR-0026
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { Layout } from "../../core/components/Layout.tsx";
@@ -65,6 +65,9 @@ function stubApi(list: SubsystemList) {
       return answer(200, { status: "completed" });
     if (url.startsWith(`${PLANNER_API}/day`))
       return answer(200, { flatName: "Stadt", presentPersonIds: [] });
+    if (url.startsWith(`${PLANNER_API}/week`))
+      return answer(200, { weekStart: "", weekEnd: "", cells: [], trips: [] });
+    if (url === `${DIARY_API}/mahlzeiten`) return answer(201, { id: "m1" });
     if (url.startsWith(PLANNER_API)) return answer(200, []);
     return answer(200, { exists: false });
   });
@@ -163,6 +166,41 @@ describe("foodie UI package in OrgMe", () => {
     expect(fetchMock.mock.calls.map(([u]) => String(u))).toContain(
       `${PLANNER_API}/flats`,
     );
+  });
+
+  it("opens a day of the food planner from its item in the bar", async () => {
+    const fetchMock = stubApi(foodie("started"));
+    renderShell("/today");
+    fireEvent.click(
+      await screen.findByRole("link", { name: "Foodie: Tag planen" }),
+    );
+    expect(
+      await screen.findByRole("link", { name: "Personen anlegen" }),
+    ).toBeTruthy();
+    const item = screen.getByRole("link", { name: "Foodie: Tag planen" });
+    expect(item.getAttribute("aria-current")).toBe("page");
+    expect(
+      fetchMock.mock.calls.some(([u]) =>
+        String(u).startsWith(`${PLANNER_API}/week`),
+      ),
+    ).toBe(true);
+  });
+
+  it("stores a meal of the diary through the forwarding route without a button", async () => {
+    const fetchMock = stubApi(foodie("started"));
+    renderShell("/subsystems/foodie");
+    const food = await screen.findByLabelText("Was genau?");
+    fireEvent.change(food, { target: { value: "Suppe" } });
+    fireEvent.blur(food);
+    await vi.waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        `${DIARY_API}/mahlzeiten`,
+        expect.objectContaining({ method: "POST" }),
+      ),
+    );
+    expect(
+      screen.queryByRole("button", { name: "Mahlzeit speichern" }),
+    ).toBeNull();
   });
 
   it("marks only the item of the open page as active", async () => {
