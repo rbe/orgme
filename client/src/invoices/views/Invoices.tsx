@@ -1,11 +1,22 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Btn, Card, EmptyState, ErrorState, PageHead } from "@rbe/orgme-ui";
+import {
+  Btn,
+  Card,
+  EmptyState,
+  ErrorState,
+  PageHead,
+  mayLeave,
+  type Autosave,
+} from "@rbe/orgme-ui";
+import { invoiceTotals } from "../../../../shared/src/invoices/invoiceTotals.ts";
 import type {
   InvoiceDraft,
   InvoiceJson,
+  InvoiceList,
   InvoiceRendered,
+  InvoiceRow,
 } from "../../../../shared/src/invoices/invoiceTypes.ts";
 import { DesignView } from "../../core/components/DesignView.tsx";
 import { useTexts } from "../../core/lib/language.ts";
@@ -33,6 +44,25 @@ type Editing =
 interface Problem {
   number: string | null;
   text: string;
+}
+
+/** The list with a stored change of a draft. Its PDF is then out of date. */
+function withDraft(
+  list: InvoiceList | undefined,
+  number: string,
+  { tenant: _tenant, range: _range, ...changed }: InvoiceDraft,
+): InvoiceList | undefined {
+  const withChange = (row: InvoiceRow): InvoiceRow => {
+    if (row.number !== number || !row.invoice) return row;
+    const { smallBusiness } = row.invoice.seller;
+    const totals = invoiceTotals(changed.lines, smallBusiness);
+    return {
+      ...row,
+      invoice: { ...row.invoice, ...changed, totals },
+      hasPdf: false,
+    };
+  };
+  return list && { invoices: list.invoices.map(withChange) };
 }
 
 /** The four writes of the page, and the problem of the last one. */
@@ -78,10 +108,14 @@ function useInvoiceWrites(closeForm: () => void) {
   /** One write of the open form, which says itself when it failed. */
   async function store(number: string, draft: InvoiceDraft) {
     await invoiceApi.change(number, draft);
-    afterWrite();
+    setProblem(null);
+    // The list reads each invoice, so it loads again only when the form closes.
+    qc.setQueryData<InvoiceList>(INVOICES_QUERY_KEY, (list) =>
+      withDraft(list, number, draft),
+    );
   }
   const busy = [create, render, markSent, remove].some((m) => m.isPending);
-  return { problem, busy, create, store, render, markSent, remove };
+  return { problem, busy, refresh, create, store, render, markSent, remove };
 }
 
 interface FormOrReasonProps extends Omit<
@@ -156,15 +190,23 @@ function InvoicesPage() {
     queryFn: invoiceApi.list,
     retry: false,
   });
-  const { problem, busy, create, store, render, markSent, remove } =
+  const { problem, busy, refresh, create, store, render, markSent, remove } =
     useInvoiceWrites(() => setEditing(null));
+  const openSave = useRef<Autosave | null>(null);
   const { newInvoice, remember } = useOpener(editing !== null);
   const rows = data?.invoices ?? [];
 
-  function openForm(next: Editing) {
+  async function openForm(next: Editing) {
     remember();
-    setEditing(next);
+    if (await mayLeave(openSave)) setEditing(next);
   }
+  function closeForm() {
+    setEditing(null);
+    void refresh();
+  }
+  /** An action of the table, which can concern the invoice of the open form. */
+  const whenStored = (action: (number: string) => void) => (number: string) =>
+    void mayLeave(openSave).then((isStored) => isStored && action(number));
 
   return (
     <div className="invoices-page">
@@ -172,7 +214,9 @@ function InvoicesPage() {
 
       {data && editing === null && (
         <div ref={newInvoice}>
-          <Btn onClick={() => openForm({ kind: "new" })}>{t("newInvoice")}</Btn>
+          <Btn onClick={() => void openForm({ kind: "new" })}>
+            {t("newInvoice")}
+          </Btn>
         </div>
       )}
 
@@ -184,7 +228,9 @@ function InvoicesPage() {
               variant="secondary"
               size="sm"
               disabled={busy}
-              onClick={() => render.mutate(problem.number as string)}
+              onClick={() =>
+                whenStored(render.mutate)(problem.number as string)
+              }
             >
               {t("renderAgain")}
             </Btn>
@@ -201,7 +247,8 @@ function InvoicesPage() {
           onCreate={create.mutate}
           onStore={store}
           onRender={render.mutate}
-          onClose={() => setEditing(null)}
+          onClose={closeForm}
+          saveRef={openSave}
         />
       )}
 
@@ -218,9 +265,9 @@ function InvoicesPage() {
         <InvoiceTable
           rows={rows}
           busy={busy}
-          onChange={(invoice) => openForm({ kind: "change", invoice })}
-          onRender={render.mutate}
-          onSent={markSent.mutate}
+          onChange={(invoice) => void openForm({ kind: "change", invoice })}
+          onRender={whenStored(render.mutate)}
+          onSent={whenStored(markSent.mutate)}
           onDelete={remove.mutate}
         />
       )}

@@ -81,21 +81,55 @@ export interface NoteEditorProps {
 interface ReadText {
   given: string;
   written: string;
+  /** The owner did something in the editor since the text came. */
+  isTouched: boolean;
 }
 
 /** Puts `given` into the editor. Call it in an update of the editor. */
 function $readMarkdown(given: string): ReadText {
   $convertFromMarkdownString(given, TRANSFORMERS);
-  return { given, written: $convertToMarkdownString(TRANSFORMERS) };
+  const written = $convertToMarkdownString(TRANSFORMERS);
+  return { given, written, isTouched: false };
 }
 
 /**
- * The text of the editor. Reading a text alone can change its form, such as
- * `*` to `-` in a list. That is no change of the owner, so the text stays as given.
+ * The text of the editor. Reading a text can change its form, such as `*` to
+ * `-` in a list, and the plugins then merge lists and fill up tables. That is no
+ * change of the owner, so the text stays as given.
  */
-function $ownedMarkdown({ given, written }: ReadText): string {
+function $ownedMarkdown(read: ReadText): string {
   const now = $convertToMarkdownString(TRANSFORMERS);
-  return now === written ? given : now;
+  if (!read.isTouched) read.written = now;
+  return now === read.written ? read.given : now;
+}
+
+/** What the owner can do to change the text. */
+const TOUCHES = [
+  "keydown",
+  "beforeinput",
+  "compositionstart",
+  "pointerdown",
+  "click",
+  "paste",
+  "cut",
+  "drop",
+] as const;
+
+/** Notes the first touch of the owner, before the editor acts on it. */
+function useTouch(readRef: RefObject<ReadText>) {
+  const wrap = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = wrap.current;
+    const touch = () => {
+      readRef.current.isTouched = true;
+    };
+    TOUCHES.forEach((type) => element?.addEventListener(type, touch, true));
+    return () =>
+      TOUCHES.forEach((type) =>
+        element?.removeEventListener(type, touch, true),
+      );
+  }, [readRef]);
+  return wrap;
 }
 
 // ── Inner component (needs composer context) ──────────────────────────────────
@@ -219,7 +253,9 @@ export const NoteEditor = forwardRef<NoteEditorHandle, NoteEditorProps>(
     const readRef = useRef<ReadText>({
       given: initialContent,
       written: initialContent,
+      isTouched: false,
     });
+    const wrap = useTouch(readRef);
     const [view, setView] = useState<"rich" | "source">("rich");
     const [sourceContent, setSourceContent] = useState(initialContent);
     const setContentCallbackRef = useRef<((md: string) => void) | null>(null);
@@ -253,6 +289,7 @@ export const NoteEditor = forwardRef<NoteEditorHandle, NoteEditorProps>(
     return (
       <LexicalComposer initialConfig={initialConfig}>
         <div
+          ref={wrap}
           className="ne-wrap"
           onKeyDown={(e) => {
             if (e.key === "Escape") {

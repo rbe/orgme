@@ -59,7 +59,7 @@ function OpenNote({
 }: OpenNoteProps) {
   const t = useTexts(NOTE_TEXTS);
   const [opened] = useState(note);
-  const { write, refresh, isChangedElsewhere } = useEntryWrite(note);
+  const { write, finish, isChangedElsewhere } = useEntryWrite(note);
   const { date, time, duration } = opened;
   const isMissing = !draft.trim() && opened.content.trim() !== "";
   const save = useAutosave(
@@ -70,7 +70,7 @@ function OpenNote({
     { typed: draft, ref: saveRef },
   );
   // The card shows the note of its list, so the list loads first.
-  const close = () => void refresh().finally(onClose);
+  const close = () => void finish().finally(onClose);
   return (
     <div className="note-card-edit" onClick={stopClick} onBlur={save.onBlur}>
       <NoteEditor

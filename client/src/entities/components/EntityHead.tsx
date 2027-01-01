@@ -5,6 +5,7 @@ import { Btn, PageHead, leaveWhenStored, useAutosave } from "@rbe/orgme-ui";
 import { CloseButtons, SaveLine } from "../../core/components/SaveLine.tsx";
 import { api, type Entity } from "../../core/lib/api.ts";
 import { useLanguage, useTexts } from "../../core/lib/language.ts";
+import { useStoreWrite } from "../../core/lib/useStoreWrite.ts";
 import { formatDate } from "../../../../shared/src/journal/journalDates.ts";
 import { ENTITY_SIGIL, ENTITY_TEXTS } from "../lib/entityTexts.ts";
 
@@ -18,11 +19,12 @@ function RenameForm({
   const t = useTexts(ENTITY_TEXTS);
   const qc = useQueryClient();
   const [name, setName] = useState(entity.name);
-  const save = useAutosave(name.trim() || null, async (changed) => {
+  const write = useStoreWrite(async (changed: string) => {
     await api.entities.update(entity.id, { name: changed });
     void qc.invalidateQueries({ queryKey: ["entries", "entity", entity.id] });
     void qc.invalidateQueries({ queryKey: ["entities"] });
   });
+  const save = useAutosave(name.trim() || null, write);
   const close = () => void leaveWhenStored(save, onDone);
 
   return (

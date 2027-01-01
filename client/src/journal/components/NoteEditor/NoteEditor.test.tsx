@@ -41,12 +41,18 @@ describe("NoteEditor", () => {
   });
 
   // The editor writes some texts in a form of its own. Only to open a note must not change it.
-  it.each(["alt", "* eins\n* zwei", "Zeile\n\n\n\nZeile", "a_b @Anna #Thema"])(
-    "reports no other text when it opens %j",
-    async (text) => {
-      const { onContentChange } = await openNote(text);
-      for (const [reported] of onContentChange.mock.calls)
-        expect(reported).toBe(text);
-    },
-  );
+  it.each([
+    "alt",
+    "* eins\n* zwei",
+    "Zeile\n\n\n\nZeile",
+    "a_b @Anna #Thema",
+    "- a\n\n- b",
+    "1. a\n\n2. b",
+    "- [ ] a\n\n- [ ] b",
+    "| a | b |\n| --- | --- |\n| 1 |",
+  ])("reports no other text when it opens %j", async (text) => {
+    const { onContentChange } = await openNote(text);
+    for (const [reported] of onContentChange.mock.calls)
+      expect(reported).toBe(text);
+  });
 });

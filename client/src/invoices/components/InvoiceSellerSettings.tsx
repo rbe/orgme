@@ -7,6 +7,7 @@ import type {
 } from "../../../../shared/src/invoices/invoiceTypes.ts";
 import { SaveLine } from "../../core/components/SaveLine.tsx";
 import { useTexts } from "../../core/lib/language.ts";
+import { useStoreWrite } from "../../core/lib/useStoreWrite.ts";
 import { SELLERS_QUERY_KEY, invoiceApi } from "../lib/invoiceApi.ts";
 import { INVOICE_TEXTS, type InvoiceText } from "../lib/invoiceTexts.ts";
 
@@ -181,7 +182,8 @@ function StoredSeller({
   const { tenant } = stored;
   const [seller, setSeller] = useState(stored);
   const missing = firstMissing(seller);
-  const save = useAutosave(missing ? null : seller, useSellerWrite(), {
+  const write = useStoreWrite(useSellerWrite());
+  const save = useAutosave(missing ? null : seller, write, {
     leave: invoiceApi.saveSeller,
     typed: seller,
     ref: saveRef,
@@ -189,8 +191,8 @@ function StoredSeller({
   const upload = useMutation({
     mutationFn: async (file: File) => {
       // The server stores the template under the name of the stored sender.
-      if (await save.flush()) await invoiceApi.uploadTemplate(tenant, file);
-      return !save.stuck;
+      if (!(await save.flush())) throw new Error(t("templateNotSent"));
+      await invoiceApi.uploadTemplate(tenant, file);
     },
     meta: { errorHandledLocally: true },
   });

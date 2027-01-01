@@ -50,7 +50,7 @@
     "@rbe/finance": "github:rbe/finance#v0.1.1",
     "@rbe/orgme-ai": "github:rbe/orgme-ai#v0.7.0",
     "@rbe/orgme-contract": "github:rbe/orgme-contract#v0.21.0",
-    "@rbe/orgme-ui": "github:rbe/orgme-ui#v0.2.0",
+    "@rbe/orgme-ui": "github:rbe/orgme-ui#342543355399d0fea664bcc29a72029bf351eb3e",
     "@tanstack/react-query": "^5.45.1",
     "bookmarks": "github:rbe/bookmarks#v4.1.0",
     "chokidar": "5.0.0",

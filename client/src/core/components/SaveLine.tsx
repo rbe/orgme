@@ -6,10 +6,7 @@ import {
 } from "@rbe/orgme-ui";
 import { useLanguage, useTexts } from "../lib/language.ts";
 import { SAVE_TEXTS } from "../lib/saveTexts.ts";
-
-/** What `fetch` rejects with when no answer came, or none in time. */
-const isUnanswered = (error: unknown) =>
-  error instanceof TypeError || (error as Error)?.name === "TimeoutError";
+import { isUnanswered } from "../lib/storeRequest.ts";
 
 /** Says whether a form without a save button is stored (ADR-2027-01-01-k7d of rbe/orgme-ui). */
 export function SaveLine({

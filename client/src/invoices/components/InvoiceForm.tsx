@@ -1,5 +1,16 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Btn, leaveWhenStored, useAutosave } from "@rbe/orgme-ui";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type RefObject,
+} from "react";
+import {
+  Btn,
+  leaveWhenStored,
+  useAutosave,
+  type Autosave,
+} from "@rbe/orgme-ui";
 import { localDateKey } from "../../../../shared/src/kernel/dateKey.ts";
 import { invoiceTotals } from "../../../../shared/src/invoices/invoiceTotals.ts";
 import type {
@@ -11,6 +22,8 @@ import type {
 } from "../../../../shared/src/invoices/invoiceTypes.ts";
 import { CloseButtons, SaveLine } from "../../core/components/SaveLine.tsx";
 import { useLanguage, useTexts } from "../../core/lib/language.ts";
+import { useStoreWrite } from "../../core/lib/useStoreWrite.ts";
+import { isWholeDate } from "../../core/lib/wholeDate.ts";
 import { formatAmount } from "../lib/formatAmount.ts";
 import { INVOICE_TEXTS, type InvoiceText } from "../lib/invoiceTexts.ts";
 import {
@@ -42,6 +55,12 @@ const BUYER_FIELDS: readonly [keyof InvoiceBuyer, InvoiceText][] = [
   ["country", "country"],
   ["contactName", "contact"],
   ["email", "email"],
+];
+
+/** What an invoice does not need of its buyer. */
+const BUYER_OPTIONAL: readonly (keyof InvoiceBuyer)[] = [
+  "contactName",
+  "email",
 ];
 
 type DateField =
@@ -163,7 +182,15 @@ function useInvoiceFields(sellers: InvoiceSeller[], editing?: InvoiceJson) {
     : null;
   const firstMissing = () => {
     if (!seller) return t("missingSeller", { tenant });
+    const date = DATE_FIELDS.find(([key]) => !isWholeDate(dates[key]));
+    if (date) return t("missingDate", { field: t(date[1]) });
+    if (dates.deliveryPeriodStart > dates.deliveryPeriodEnd)
+      return t("endBeforeStart");
     if (buyer.name.trim() === "") return t("missingBuyer");
+    const field = BUYER_FIELDS.find(
+      ([key]) => !BUYER_OPTIONAL.includes(key) && buyer[key].trim() === "",
+    );
+    if (field) return t("missingBuyerField", { field: t(field[1]) });
     const number = lines.findIndex((line) => !isComplete(line)) + 1;
     return number > 0 ? t("missingLine", { number }) : null;
   };
@@ -327,6 +354,8 @@ export function NewInvoiceForm({
 export interface ChangeInvoiceFormProps extends FormProps {
   /** The invoice JSON of the draft that the owner changes. */
   editing: InvoiceJson;
+  /** Lets the page ask whether the form may go. */
+  saveRef: RefObject<Autosave | null>;
   /** Stores the draft without a new PDF. */
   onStore: (number: string, draft: InvoiceDraft) => Promise<unknown>;
   /** Makes the PDF of the stored draft. */
@@ -339,6 +368,7 @@ export function ChangeInvoiceForm({
   buyers,
   busy,
   editing,
+  saveRef,
   onStore,
   onRender,
   onClose,
@@ -349,8 +379,8 @@ export function ChangeInvoiceForm({
   const { missing, draft, dates, buyer, inputs } = fields;
   const save = useAutosave(
     missing ? null : draft,
-    (changed) => onStore(number, changed),
-    { typed: { dates, buyer, inputs } },
+    useStoreWrite((changed: InvoiceDraft) => onStore(number, changed)),
+    { typed: { dates, buyer, inputs }, ref: saveRef },
   );
 
   function submit(event: FormEvent) {

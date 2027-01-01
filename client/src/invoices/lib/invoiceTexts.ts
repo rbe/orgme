@@ -64,6 +64,11 @@ const DE = {
   cancel: "Abbrechen",
   missingSeller: "Zu Mandant {tenant} ist kein Absender gespeichert.",
   missingBuyer: "Es fehlt noch der Name des Empfängers.",
+  missingBuyerField: "Beim Empfänger fehlt das Feld „{field}“.",
+  missingDate: "Das Feld „{field}“ braucht ein Datum.",
+  endBeforeStart: "Der Leistungszeitraum endet vor seinem Beginn.",
+  templateNotSent:
+    "Die Vorlage wurde nicht hochgeladen, weil der Absender nicht gespeichert ist.",
   missingLine:
     "Position {number} braucht eine Bezeichnung, eine Menge über 0, einen Einzelpreis und USt %.",
   sellerIntro:
@@ -164,6 +169,11 @@ export const INVOICE_TEXTS: Texts<InvoiceText> = {
     create: "Create the invoice",
     cancel: "Cancel",
     missingSeller: "No sender is stored for tenant {tenant}.",
+    missingBuyerField: "The field “{field}” of the recipient is missing.",
+    missingDate: "The field “{field}” needs a date.",
+    endBeforeStart: "The service period ends before it starts.",
+    templateNotSent:
+      "The template was not uploaded, because the sender is not saved.",
     missingBuyer: "The name of the recipient is missing.",
     missingLine:
       "Line {number} needs a name, a quantity above 0, a unit price, and VAT %.",

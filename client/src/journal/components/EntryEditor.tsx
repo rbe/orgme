@@ -3,9 +3,11 @@ import { Sparkles } from "lucide-react";
 import { leaveWhenStored, useAutosave, type Autosave } from "@rbe/orgme-ui";
 import { NoteAgentChat } from "../../ai/components/NoteAgentChat.tsx";
 import { CloseButtons, SaveLine } from "../../core/components/SaveLine.tsx";
-import type { Entry, EntryType } from "../../core/lib/api.ts";
+import type { Entry } from "../../core/lib/api.ts";
 import { useTexts } from "../../core/lib/language.ts";
+import { isWholeDate } from "../../core/lib/wholeDate.ts";
 import { ENTRY_CARD_TEXTS } from "../lib/entryCardTexts.ts";
+import { typeAfterEdit } from "../lib/entryType.ts";
 import { useEntryWrite } from "../lib/useEntryWrite.ts";
 import {
   EventEditFields,
@@ -16,37 +18,18 @@ import {
 } from "./EventFields.tsx";
 import { NoteEditor, type NoteEditorHandle } from "./NoteEditor/index.tsx";
 
-const TASK_RE = /^[-*]?\s*\[[ xX]?\]/m;
-const TODO_RE = /^todo:/im;
-const EVENT_RE = /^event:/im;
-
-function detectType(content: string): EntryType {
-  if (EVENT_RE.test(content)) return "event";
-  if (TASK_RE.test(content) || TODO_RE.test(content)) return "task";
-  return "note";
-}
-
-function typeAfterEdit(entry: Entry, content: string): EntryType {
-  // Only the type button ends an event (ADR-2027-01-01-rs6 rule 3).
-  if (entry.type === "event") return "event";
-  const detected = detectType(content);
-  // The server keeps a repeating task a task without a marker in its text.
-  return detected === "note" && entry.repeat ? "task" : detected;
-}
-
-/** A year that is typed digit by digit passes years such as 0202. */
-const isWholeDate = (date: string) => date >= "1900-01-01";
-
 /** What the browser holds in an input and cannot read, so that its value is empty. */
 function useUnreadable() {
   const timeRef = useRef<HTMLInputElement>(null);
   const lengthRef = useRef<HTMLInputElement>(null);
   const [unreadable, setUnreadable] = useState({ time: false, length: false });
-  const check = () =>
-    setUnreadable({
-      time: !!timeRef.current?.validity.badInput,
-      length: !!lengthRef.current?.validity.badInput,
-    });
+  const check = () => {
+    const time = !!timeRef.current?.validity.badInput;
+    const length = !!lengthRef.current?.validity.badInput;
+    setUnreadable((now) =>
+      now.time === time && now.length === length ? now : { time, length },
+    );
+  };
   return { timeRef, lengthRef, unreadable, check };
 }
 
@@ -101,14 +84,16 @@ export function EntryEditor({ entry, onClose, saveRef }: EntryEditorProps) {
     ref: saveRef,
   });
   // The card shows the entry of its list, so the list loads first.
-  const close = () => void writing.refresh().finally(onClose);
+  const close = () => void writing.finish().finally(onClose);
   const nextType = useMemo(
-    () => typeAfterEdit(entry, content),
-    [entry, content],
+    () =>
+      content === opened.content ? entry.type : typeAfterEdit(opened, content),
+    [entry, opened, content],
   );
 
   return (
-    <div onBlur={save.onBlur} onInput={inputs.check}>
+    // Chromium sends only key events while the keyboard empties a time part by part.
+    <div onBlur={save.onBlur} onInput={inputs.check} onKeyUp={inputs.check}>
       <NoteEditor
         ref={editor}
         initialContent={opened.content}

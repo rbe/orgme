@@ -11,6 +11,11 @@ import {
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { Entry } from "../../core/lib/api.ts";
 import { chooseLanguage } from "../../core/lib/language.ts";
+import {
+  clearWriteErrors,
+  getWriteErrorState,
+} from "../../core/lib/writeErrors.ts";
+import { ENTRY_CARD_TEXTS } from "../lib/entryCardTexts.ts";
 import { EntryCard } from "./EntryCard.tsx";
 
 const EVENT: Entry = {
@@ -216,6 +221,65 @@ describe("the open editor", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
+  it("goes on from its own write when the answer got lost", async () => {
+    show();
+    edit();
+    const puts: Record<string, unknown>[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method !== "PUT")
+          return Response.json({ ...EVENT, duration: "45m" });
+        puts.push(JSON.parse(String(init.body)));
+        if (puts.length === 1) throw new TypeError("offline");
+        return Response.json({ ...EVENT, duration: "50m" });
+      }),
+    );
+    change("Länge in Minuten", "45");
+    fireEvent.blur(content());
+    await screen.findByText(/OrgMe hat nicht geantwortet/);
+    reload({ duration: "45m" });
+    expect(screen.queryByText(/inzwischen geändert/)).toBeNull();
+    change("Länge in Minuten", "50");
+    press("Fertig");
+    await waitFor(() => expect(puts).toHaveLength(2));
+    expect(puts[1]).toMatchObject({
+      duration: "50m",
+      opened: { duration: "45m" },
+    });
+  });
+
+  it("asks before a link leaves a field that cannot be stored", async () => {
+    show();
+    edit();
+    const ask = vi.fn(() => false);
+    vi.stubGlobal("confirm", ask);
+    const link = document.body.appendChild(document.createElement("a"));
+    link.href = "/calendar";
+    expect(fireEvent.click(link)).toBe(true);
+    change("Uhrzeit", "");
+    expect(fireEvent.click(link)).toBe(false);
+    expect(ask).toHaveBeenCalledOnce();
+    link.remove();
+  });
+
+  it("shows a failed write on the page when the editor is gone", async () => {
+    clearWriteErrors();
+    show();
+    edit();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ error: "kaputt" }, { status: 500 })),
+    );
+    change("Länge in Minuten", "45");
+    cleanup();
+    await waitFor(() =>
+      expect(getWriteErrorState().entries.map((e) => e.message)).toEqual([
+        "kaputt",
+      ]),
+    );
+  });
+
   it("keeps the text when the write fails, and lets the owner close without it", async () => {
     show();
     edit();
@@ -283,6 +347,23 @@ describe("a field that cannot be saved", () => {
       "Bitte eine ganze Zahl ab 1 eingeben.",
     );
   });
+});
+
+it("names a time as missing when the keyboard emptied it part by part", () => {
+  show();
+  edit();
+  const time = screen.getByLabelText("Uhrzeit");
+  let badInput = true;
+  Object.defineProperty(time, "validity", { get: () => ({ badInput }) });
+  fireEvent.input(time, { target: { value: "" } });
+  const unreadable = ENTRY_CARD_TEXTS.de.timeUnreadable;
+  expect(screen.getAllByText(unreadable, { exact: false })).not.toEqual([]);
+
+  // The last key sends no input event in Chromium.
+  badInput = false;
+  fireEvent.keyUp(time, { key: "Backspace" });
+
+  expect(screen.queryAllByText(unreadable, { exact: false })).toEqual([]);
 });
 
 describe("an entry that changed while the editor was open", () => {

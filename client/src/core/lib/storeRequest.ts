@@ -16,3 +16,7 @@ export function storeRequest(
     signal: AbortSignal.timeout(MAX_STORE_MS),
   };
 }
+
+/** Whether no answer came, or none in time. The server can have stored the change. */
+export const isUnanswered = (error: unknown) =>
+  error instanceof TypeError || (error as Error)?.name === "TimeoutError";

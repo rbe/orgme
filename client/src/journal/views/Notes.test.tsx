@@ -19,7 +19,7 @@ vi.mock("../../ai/components/NoteAgentChat.tsx", () => ({
   }: {
     onApplyContent: (content: string) => void;
   }) => (
-    <button type="button" onClick={() => onApplyContent("Neuer Text")}>
+    <button type="button" onClick={() => onApplyContent("- [ ] Neuer Text")}>
       Antwort nehmen
     </button>
   ),
@@ -120,12 +120,19 @@ describe("Notes view: editing a note", () => {
         screen.queryByRole("textbox", { name: "Notiz-Editor" }),
       ).toBeNull(),
     );
+    // The note stays a note while its editor is open, and becomes a task then.
     const puts = calls.filter((c) => c.method === "PUT");
-    expect(puts.map((c) => c.url)).toEqual(["/api/entries/n1"]);
+    expect(puts[0].url).toBe("/api/entries/n1");
     expect(puts[0].body).toMatchObject({
-      content: "Neuer Text",
+      content: "- [ ] Neuer Text",
+      type: "note",
       opened: { content: "Alter Text" },
     });
+    await waitFor(() =>
+      expect(calls.filter((c) => c.method === "PUT")[1]?.body).toEqual({
+        type: "task",
+      }),
+    );
   });
 
   it("closes the editor without a write when nothing changed", async () => {

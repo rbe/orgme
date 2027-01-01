@@ -300,6 +300,8 @@ export const api = {
       finishedLimit?: number;
     }) => req<Entry[]>("GET", `/entries${qs(params as any)}`),
 
+    get: (id: string) => req<Entry>("GET", `/entries/${id}`),
+
     /** `signal` aborts the request: the capture bar's „Stopp“ (ADR-0007 decision 11). */
     create: (
       data: {
@@ -343,8 +345,10 @@ export const api = {
     ) => req<Entry>("PUT", `/entries/${id}`, data),
 
     /** One write of an open editor, which says itself when it failed. */
-    store: (id: string, data: Partial<OpenedEntry> & { opened: OpenedEntry }) =>
-      store<Entry>(`/entries/${id}`, data),
+    store: (
+      id: string,
+      data: Partial<OpenedEntry> & { type?: EntryType; opened: OpenedEntry },
+    ) => store<Entry>(`/entries/${id}`, data),
 
     delete: (id: string) => req<{ ok: boolean }>("DELETE", `/entries/${id}`),
     restore: (id: string) =>

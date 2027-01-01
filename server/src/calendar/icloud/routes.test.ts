@@ -1,4 +1,4 @@
-// id: ADR-2027-01-01-rs6 ADR-2027-01-01-n4s
+// id: ADR-2027-01-01-rs6
 // id: ADR-0025
 import fs from "node:fs";
 import type { Server } from "node:http";
@@ -528,17 +528,6 @@ describe("a sync that must not lose or double an event", () => {
     const [{ content: now }] = await entries();
     const again = { content: "Arzt", opened: { ...opened, content: now } };
     expect((await change(entry.id, again)).status).toBe(200);
-  });
-
-  it("accepts a write that comes again because its answer got lost", async () => {
-    const entry = await syncedEvent();
-    const { content, date, time, duration } = entry;
-    const write = {
-      content: "Arzt",
-      opened: { content, date, time, duration },
-    };
-    expect((await change(entry.id, write)).status).toBe(200);
-    expect((await change(entry.id, write)).status).toBe(200);
   });
 
   it("asks about an event that the owner deleted and that moved away", async () => {

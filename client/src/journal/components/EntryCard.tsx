@@ -121,6 +121,7 @@ export function EntryCard({
       // calendar grid and its day sidebar show, so the calendar cache must
       // never be left stale behind an entry edit.
       qc.invalidateQueries({ queryKey: ["calendar"] });
+      qc.invalidateQueries({ queryKey: ["search"] });
       setEditingField(null);
     },
   });
@@ -131,6 +132,7 @@ export function EntryCard({
       qc.invalidateQueries({ queryKey: ["entries"] });
       qc.invalidateQueries({ queryKey: ["todos"] });
       qc.invalidateQueries({ queryKey: ["calendar"] });
+      qc.invalidateQueries({ queryKey: ["search"] });
     },
   });
 

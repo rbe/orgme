@@ -437,12 +437,7 @@ entriesRouter.put("/:id", (req, res) => {
     return res.status(404).json({ error: ENTRY_GONE_FROM_FILE });
   }
   const e = journal.entries[idx];
-  if (
-    opened &&
-    hasChangedSince(opened, e, journal.date) &&
-    // The answer of a write can get lost, and the editor then sends it again.
-    hasChangedSince({ content, date, time, duration }, e, journal.date)
-  )
+  if (opened && hasChangedSince(opened, e, journal.date))
     return res.status(409).json({ error: ENTRY_CHANGED });
   const before = { ...e.meta };
   if (status !== undefined) e.meta.status = status;

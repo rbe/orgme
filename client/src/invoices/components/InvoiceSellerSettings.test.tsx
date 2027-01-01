@@ -107,3 +107,20 @@ it("creates a new sender with a button, and stores its changes after that", asyn
   expect(document.activeElement).toBe(tenant);
   expect(field("Ort").value).toBe("Kiel");
 });
+
+it("says that the template waits for the sender, and does not upload it", async () => {
+  await show();
+  const fetched = vi.fn(async () =>
+    Response.json({ error: "kaputt" }, { status: 500 }),
+  );
+  vi.stubGlobal("fetch", fetched);
+  type("Ort", "Hamburg");
+  const file = new File(["x"], "rechnung.ott");
+  const input = document.querySelector('input[type="file"]')!;
+  fireEvent.change(input, { target: { files: [file] } });
+  expect(
+    await screen.findByText(/Die Vorlage wurde nicht hochgeladen/),
+  ).toBeTruthy();
+  expect(screen.queryByText(/in Odisee gespeichert/)).toBeNull();
+  expect(fetched).toHaveBeenCalledOnce();
+});
