@@ -43,12 +43,21 @@ function setChoice(choice: "on" | "off"): void {
 /** Why the browser shows no message. */
 export type ReminderProblem = "refused" | "unsupported" | "notKept";
 
-/** Asks the browser for its permission. Answers what is in the way, or null. */
-export async function turnRemindersOn(): Promise<ReminderProblem | null> {
+/**
+ * Asks the browser for its permission and shows a first message, so the owner
+ * sees whether it works. Answers what is in the way, or null.
+ */
+export async function turnRemindersOn(
+  firstMessage: string,
+): Promise<ReminderProblem | null> {
   if (!("Notification" in window)) return "unsupported";
   if ((await Notification.requestPermission()) !== "granted") return "refused";
-  // The message of the day may come again, so the owner sees that it works.
-  keep(LAST_DAY_KEY, "");
+  try {
+    new Notification("OrgMe", { body: firstMessage });
+  } catch {
+    // Chrome on Android has the class and lets no page use it.
+    return "unsupported";
+  }
   setChoice("on");
   return isOn() ? null : "notKept";
 }

@@ -14,11 +14,11 @@ import { SettingSwitch } from "./SettingSwitch.tsx";
 export function ReminderSettings() {
   const t = useTexts(REMINDER_TEXTS);
   const on = useRemindersOn();
-  const [problem, setProblem] = useState<ReminderProblem | null>(null);
+  const [result, setResult] = useState<ReminderProblem | "shown" | null>(null);
 
   async function change(next: boolean) {
-    setProblem(null);
-    if (next) setProblem(await turnRemindersOn());
+    setResult(null);
+    if (next) setResult((await turnRemindersOn(t("first"))) ?? "shown");
     else turnRemindersOff();
   }
 
@@ -32,7 +32,7 @@ export function ReminderSettings() {
         {t("dailyHint")}
       </SettingSwitch>
       <p className="settings-hint" role="status">
-        {problem && t(problem)}
+        {result && t(result)}
       </p>
     </Card>
   );

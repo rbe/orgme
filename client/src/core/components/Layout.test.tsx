@@ -6,7 +6,6 @@ import {
   fireEvent,
   render,
   screen,
-  waitFor,
   within,
 } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -67,6 +66,7 @@ const theme = () => document.documentElement.getAttribute("data-theme");
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   localStorage.clear();
 });
@@ -83,7 +83,7 @@ describe("the shell", () => {
         }
       },
     );
-    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2027, 0, 5, 9, 0) });
+    vi.useFakeTimers({ now: new Date(2027, 0, 5, 9, 0) });
     localStorage.setItem("orgme.reminders", "on");
     const task = { id: "t", content: "Pay rent", status: "open" };
     openShell(undefined, {
@@ -91,8 +91,8 @@ describe("the shell", () => {
       "/api/entries?deadline=2027-01-05": [task],
       "/api/entries?followUpUntil=2027-01-05": [task],
     });
-    await waitFor(() => expect(shown.mock.calls).toEqual([["Heute offen: 1"]]));
-    vi.useRealTimers();
+    await act(() => vi.advanceTimersByTimeAsync(70_000));
+    expect(shown.mock.calls).toEqual([["Heute offen: 1"]]);
   });
 
   it("changes the sidebar, the header, and the capture bar with one switch", async () => {

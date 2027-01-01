@@ -1,10 +1,11 @@
 import { useEffect, useRef } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { useTexts, type Translate } from "../../core/lib/language.ts";
 import type { Entry } from "../../core/lib/api.ts";
 import { stripMarkdown } from "../../journal/lib/plainText.ts";
 import { todayStr } from "../../../../shared/src/journal/journalDates.ts";
-import { readDueEntries } from "./dueToday.ts";
+import { readDueEntries, type DueEntries } from "./dueToday.ts";
 import {
   rememberReminded,
   useRemindersOn,
@@ -19,22 +20,45 @@ const TEXT_LENGTH = 80;
 
 type Translator = Translate<keyof (typeof REMINDER_TEXTS)["de"]>;
 
+/** The browser does not keep the day of the last message. */
+class StorageError extends Error {
+  override name = "StorageError";
+}
+
 function shortText(entry: Entry): string {
   const text = stripMarkdown(entry.content);
   return text.length > TEXT_LENGTH ? `${text.slice(0, TEXT_LENGTH)}…` : text;
 }
 
+/** What is due today comes first, so that old tasks never hide it. */
+function entriesOfMessage(due: DueEntries, today: string): Entry[] {
+  // A note or an event cannot be finished, so an old follow-up of it stays on
+  // the page Heute and does not come as a message each day.
+  const followUps = due.followUps.filter(
+    (e) => e.type === "task" || e.follow_up === today,
+  );
+  return [...due.dueToday, ...followUps, ...due.overdue];
+}
+
 function messageBody(entries: Entry[], t: Translator): string {
-  const lines = entries.slice(0, SHOWN_TEXTS).map(shortText);
-  const rest = entries.length - lines.length;
+  // A daily task that is open since days has the same text on each of them.
+  const texts = [...new Set(entries.map(shortText))];
+  const lines = texts.slice(0, SHOWN_TEXTS);
+  const rest = texts.length - lines.length;
   return (rest > 0 ? [...lines, t("more", { count: rest })] : lines).join("\n");
 }
 
-function showMessage(entries: Entry[], t: Translator, onClick: () => void) {
+function showMessage(
+  entries: Entry[],
+  today: string,
+  t: Translator,
+  onClick: () => void,
+) {
   const message = new Notification(t("message", { count: entries.length }), {
     body: messageBody(entries, t),
-    // Two tabs that look at the same moment show one message.
-    tag: "orgme-day",
+    // Two tabs that look at the same moment show one message. Without the day,
+    // it would silently replace the message of yesterday.
+    tag: `orgme-day-${today}`,
   });
   message.onclick = () => {
     window.focus();
@@ -47,24 +71,39 @@ function showMessage(entries: Entry[], t: Translator, onClick: () => void) {
 export function useDailyReminder() {
   const on = useRemindersOn();
   const t = useTexts(REMINDER_TEXTS);
+  const qc = useQueryClient();
   const navigate = useNavigate();
-  // Another page starts the effect again, and the row of failures goes on.
+  // Another page starts the effect again, and both of these go on.
   const hasFailed = useRef(false);
+  const firstLook = useRef({ day: "", at: 0 });
 
   useEffect(() => {
     if (!on) return;
 
+    /** After a night in sleep, the server needs a moment to add the repeating tasks of today. */
+    function isServerReady(today: string): boolean {
+      if (firstLook.current.day !== today)
+        firstLook.current = { day: today, at: Date.now() };
+      return Date.now() - firstLook.current.at >= LOOK_MS;
+    }
+
     async function look() {
       const today = todayStr();
       if (new Date().getHours() < FIRST_HOUR || wasReminded(today)) return;
+      if (!isServerReady(today)) return;
       // Without storage, the message would come again at each look.
-      if (!rememberReminded("")) throw new DOMException("", "StorageError");
-      const due = await readDueEntries(today);
+      if (!rememberReminded("")) throw new StorageError();
+      const due = await qc.fetchQuery({
+        queryKey: ["entries", "message-of-the-day", today],
+        queryFn: () => readDueEntries(today),
+        meta: { errorHandledLocally: true },
+      });
       // Another look can have shown the message while this one read.
       if (wasReminded(today)) return;
       rememberReminded(today);
-      const entries = [...due.overdue, ...due.dueToday, ...due.followUps];
-      if (entries.length > 0) showMessage(entries, t, () => navigate("/today"));
+      const entries = entriesOfMessage(due, today);
+      if (entries.length > 0)
+        showMessage(entries, today, t, () => navigate("/today"));
     }
 
     /** One warning for a row of failures. It holds no text of an entry. */
@@ -85,5 +124,5 @@ export function useDailyReminder() {
     lookAndWarn();
     const timer = setInterval(lookAndWarn, LOOK_MS);
     return () => clearInterval(timer);
-  }, [on, t, navigate]);
+  }, [on, t, qc, navigate]);
 }
