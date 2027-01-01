@@ -10,10 +10,19 @@ import {
   readAccessToken,
   sameSecret,
 } from "./accessTokens.ts";
+import { cookieValue } from "./cookies.ts";
+import { LOGIN_COOKIE } from "./loginRoutes.ts";
+import { LoginServiceError, type LoginService } from "./loginService.ts";
 import { continueSession } from "./sessionCookie.ts";
 
 export const NOT_SIGNED_IN_ERROR =
   "Nicht angemeldet. Öffne den Anmelde-Link von „make sign-in“.";
+
+export const LOGIN_NEEDED_ERROR =
+  "Nicht angemeldet. Melde dich beim Anmeldedienst an.";
+
+export const LOGIN_SILENT_ERROR =
+  "Der Anmeldedienst antwortet nicht. „make run“ startet ihn.";
 
 export const MCP_TOKEN_ERROR =
   "Unauthorized. Send the header Authorization: Bearer with the content of orgme/mcp-token in the OrgMe data root.";
@@ -54,6 +63,34 @@ export function requireSignIn(dataRoot: string): RequestHandler {
       hasBearer(req, token) || continueSession(req, res, token),
     { error: NOT_SIGNED_IN_ERROR },
   );
+}
+
+/** Whether the cookie of this browser is a token that the login service calls active. */
+export async function hasLogin(
+  req: Request,
+  service: LoginService,
+): Promise<boolean> {
+  const token = cookieValue(req, LOGIN_COOKIE);
+  return token !== "" && (await service.isActive(token));
+}
+
+/** `/api` with a login service: the browser with its token, or a script with `orgme/token`. */
+export function requireLogin(
+  dataRoot: string,
+  service: LoginService,
+): RequestHandler {
+  return (req, res, next) => {
+    const token = readAccessToken(dataRoot, "token");
+    if (token !== null && hasBearer(req, token)) return next();
+    hasLogin(req, service).then(
+      (may) => (may ? next() : refuse(res, { error: LOGIN_NEEDED_ERROR })),
+      (err: unknown) => {
+        if (!(err instanceof LoginServiceError)) return next(err);
+        console.error(`[access] ${err.message}`);
+        res.status(503).json({ error: LOGIN_SILENT_ERROR });
+      },
+    );
+  };
 }
 
 /** `/mcp`: only `orgme/mcp-token`. The error is a JSON-RPC body (ADR-0024). */

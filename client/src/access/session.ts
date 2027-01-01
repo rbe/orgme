@@ -36,10 +36,10 @@ async function sendCode(code: string): Promise<boolean> {
   return answer.ok;
 }
 
-async function askSignedIn(): Promise<boolean> {
+async function askState(): Promise<SessionState> {
   const answer = await fetch(SESSION_URL);
   if (!answer.ok) throw new Error(`HTTP ${answer.status}`);
-  return ((await answer.json()) as SessionState).signedIn;
+  return (await answer.json()) as SessionState;
 }
 
 /**
@@ -49,10 +49,17 @@ async function askSignedIn(): Promise<boolean> {
 export async function loadSession(): Promise<Session> {
   const code = codeOfAddress();
   if (code === null) {
-    return { signedIn: await askSignedIn(), linkRefused: false };
+    return { ...(await askState()), linkRefused: false };
   }
   const accepted = await sendCode(code);
   clearCode();
-  const signedIn = accepted || (await askSignedIn());
-  return { signedIn, linkRefused: !signedIn };
+  if (accepted) return { signedIn: true, linkRefused: false };
+  const state = await askState();
+  return { ...state, linkRefused: !state.signedIn };
+}
+
+/** The address that signs this browser in and comes back to the page that is open. */
+export function loginAddress(): string {
+  const { pathname, search } = window.location;
+  return `/login?${new URLSearchParams({ to: pathname + search }).toString()}`;
 }
