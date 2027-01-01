@@ -409,6 +409,8 @@ export class Store {
     deadline?: string;
     /** Keeps the entries that are not finished and due on this day or before. */
     dueUntil?: string;
+    /** Keeps the entries that are not finished and have a follow-up on this day or before. */
+    followUpUntil?: string;
     entityId?: string;
     type?: string;
     status?: string;
@@ -427,11 +429,18 @@ export class Store {
 
     if (opts.date) rows = rows.filter((e) => e.date === opts.date);
     if (opts.deadline) rows = rows.filter((e) => e.deadline === opts.deadline);
-    const { dueUntil } = opts;
+    const { dueUntil, followUpUntil } = opts;
     if (dueUntil)
       rows = rows.filter(
         (e) =>
           e.status !== "finished" && !!e.deadline && e.deadline <= dueUntil,
+      );
+    if (followUpUntil)
+      rows = rows.filter(
+        (e) =>
+          e.status !== "finished" &&
+          !!e.follow_up &&
+          e.follow_up <= followUpUntil,
       );
     if (opts.type) rows = rows.filter((e) => e.type === opts.type);
     if (opts.status !== undefined)

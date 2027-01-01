@@ -35,6 +35,7 @@ import { RepeatSelect } from "./RepeatSelect.tsx";
 import { MarkdownDisplay } from "./NoteEditor/MarkdownDisplay.tsx";
 import { useLanguage, useTexts } from "../../core/lib/language.ts";
 import { ENTRY_CARD_TEXTS } from "../lib/entryCardTexts.ts";
+import { stripMarkdown } from "../lib/plainText.ts";
 
 interface Props {
   entry: Entry;
@@ -52,16 +53,6 @@ function detectType(content: string): EntryType {
   if (EVENT_RE.test(content)) return "event";
   if (TASK_RE.test(content) || TODO_RE.test(content)) return "task";
   return "note";
-}
-
-function stripMarkdown(text: string): string {
-  return text
-    .replace(/^[-*]?\s*\[[ xX]?\]\s*/m, "")
-    .replace(/^#{1,6}\s+/gm, "")
-    .replace(/\*{1,3}([^*\n]+)\*{1,3}/g, "$1")
-    .replace(/`([^`]+)`/g, "$1")
-    .replace(/\n+/g, " ")
-    .trim();
 }
 
 const TYPE_ICON: Record<EntryType, ReactNode> = {

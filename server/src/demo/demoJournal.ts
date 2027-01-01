@@ -116,7 +116,7 @@ const ENTRIES: DemoEntry[] = [
     status: "open",
     priority: "low",
     complexity: "low",
-    followUp: 1,
+    followUp: 0,
   },
   {
     day: -1,

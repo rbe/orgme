@@ -7,6 +7,7 @@ import { useLanguage, useTexts } from "../../core/lib/language.ts";
 import { InvoiceSellerSettings } from "../../invoices/components/InvoiceSellerSettings.tsx";
 import { AssistantSettings } from "../components/AssistantSettings.tsx";
 import { GeneralSettings } from "../components/GeneralSettings.tsx";
+import { ReminderSettings } from "../components/ReminderSettings.tsx";
 import { McpServers } from "../components/McpServers.tsx";
 import { CAPTURE_SYNTAX } from "../lib/captureSyntax.ts";
 import { SETTINGS_TEXTS } from "../lib/settingsTexts.ts";
@@ -59,6 +60,7 @@ function StoredSettings({ settings }: { settings: AppSettings }) {
         dataDir={settings.dataDir?.trim() ?? ""}
         onSaveName={(meName) => save({ meName })}
       />
+      <ReminderSettings />
       <AssistantSettings settings={settings} onChange={saveSwitch} />
       <InvoiceSellerSettings />
       <McpServers

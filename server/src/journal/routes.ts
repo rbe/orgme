@@ -154,6 +154,7 @@ entriesRouter.get("/", (req, res) => {
     date,
     deadline,
     dueUntil,
+    followUpUntil,
     entityId,
     type,
     status,
@@ -167,15 +168,17 @@ entriesRouter.get("/", (req, res) => {
 
   const countError = invalidCountError({ limit, offset, finishedLimit });
   if (countError) return res.status(400).json({ error: countError });
-  if (dueUntil && !isDateKey(dueUntil))
-    return res
-      .status(400)
-      .json({ error: "dueUntil muss ein Datum im Format YYYY-MM-DD sein" });
+  for (const [name, day] of Object.entries({ dueUntil, followUpUntil }))
+    if (day && !isDateKey(day))
+      return res
+        .status(400)
+        .json({ error: `${name} muss ein Datum im Format YYYY-MM-DD sein` });
 
   const rows = store.queryEntries({
     date: date || undefined,
     deadline: deadline || undefined,
     dueUntil: dueUntil || undefined,
+    followUpUntil: followUpUntil || undefined,
     entityId: entityId || undefined,
     type: type || undefined,
     status: status || undefined,

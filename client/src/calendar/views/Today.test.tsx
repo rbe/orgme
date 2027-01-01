@@ -1,5 +1,5 @@
 // id: ADR-0011 ADR-0026
-// id: ADR-2027-01-01-6ey
+// id: ADR-2027-01-01-6ey ADR-2027-01-01-z9a
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   act,
@@ -16,9 +16,9 @@ import { addDaysToKey } from "../../../../shared/src/kernel/dateKey.ts";
 import type { Entry } from "../../core/lib/api.ts";
 
 /**
- * „Heute“ reads the journal entries three times: the entries captured today
- * (`?date=`), the entries due today (`?deadline=`), and the overdue tasks
- * (`?type=task&dueUntil=`). It shows overdue tasks, open due entries, today's events once, and the captured list behind a toggle.
+ * „Heute“ reads the journal entries four times: the entries captured today
+ * (`?date=`), the entries due today (`?deadline=`), the overdue tasks
+ * (`?type=task&dueUntil=`), and the follow-ups (`?followUpUntil=`). It shows overdue tasks, open due entries, follow-ups, today's events once, and the captured list behind a toggle.
  */
 
 afterEach(() => {
@@ -49,7 +49,12 @@ function entry(over: Partial<Entry>): Entry {
 }
 
 /** Answers `?date=` with `captured` and `?deadline=` with `due`. */
-function stubEntries(captured: Entry[], due: Entry[], overdue: Entry[] = []) {
+function stubEntries(
+  captured: Entry[],
+  due: Entry[],
+  overdue: Entry[] = [],
+  followUps: Entry[] = [],
+) {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL) => {
@@ -59,6 +64,7 @@ function stubEntries(captured: Entry[], due: Entry[], overdue: Entry[] = []) {
       else if (url.startsWith("/api/entries?deadline=")) body = due;
       else if (url.includes(`dueUntil=${addDaysToKey(todayStr(), -1)}`))
         body = overdue;
+      else if (url.includes(`followUpUntil=${todayStr()}`)) body = followUps;
       return {
         ok: true,
         status: 200,
@@ -97,6 +103,18 @@ describe("Today", () => {
     expect(await screen.findByText(/Überfällig/)).toBeTruthy();
     expect(screen.getByText("Pay rent")).toBeTruthy();
     expect(screen.queryByText(/Nichts für heute/)).toBeNull();
+  });
+
+  it("lists a follow-up once, and not when its deadline shows it already", async () => {
+    const call = entry({ id: "c", content: "Call the landlord" });
+    const late = entry({ id: "o", type: "task", content: "Pay rent" });
+    stubEntries([call], [], [late], [call, late]);
+    renderToday();
+    expect(await screen.findByText(/Wiedervorlagen/)).toBeTruthy();
+    expect(screen.getAllByText("Call the landlord")).toHaveLength(1);
+    expect(screen.getAllByText("Pay rent")).toHaveLength(1);
+    expect(screen.queryByText("Heute erfasst")).toBeNull();
+    expect(screen.queryByText("Heute nichts fällig.")).toBeNull();
   });
 
   it("shows the empty text when nothing is captured or due", async () => {
