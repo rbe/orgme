@@ -1,4 +1,4 @@
-// id: ADR-2026-12-19-pr2
+// id: ADR-2026-12-19-pr2 ADR-2027-01-01-n4s
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import express from "express";
 import fs from "node:fs";
@@ -124,7 +124,14 @@ function fakeErechnung(state: ErechnungState) {
   });
   app.get("/files", (_req, res) => {
     res.json({
-      files: [...state.files.keys()].map((name) => ({ name, size: 1 })),
+      files: [...state.files.keys()].map((name) => {
+        const isNew = state.changed.has(path.basename(name, ".json"));
+        return {
+          name,
+          size: 1,
+          modified: `2027-01-01T10:00:0${isNew ? 2 : 1}Z`,
+        };
+      }),
     });
   });
   app.get("/files/*", (req, res) => {
@@ -613,6 +620,30 @@ describe("/api/invoices", () => {
       gross: 119,
     });
     expect(odiseeRequests).toHaveLength(2);
+  });
+
+  it("stores a change without a new PDF, and then does not offer the old PDF", async () => {
+    await startPrograms();
+    await call("PUT", "/sellers/1", SELLER);
+    await call("POST", "/", DRAFT);
+
+    const stored = await call("PUT", "/1010001?render=false", {
+      ...DRAFT,
+      buyer: { ...DRAFT.buyer, city: "Bremen" },
+    });
+
+    expect(stored.body).toEqual({ number: "1010001", problem: null });
+    expect(storedInvoice("1010001").buyer.city).toBe("Bremen");
+    expect(odiseeRequests).toHaveLength(1);
+    const hasPdf = async () =>
+      ((await call("GET", "/")).body as InvoiceList).invoices[0].hasPdf;
+    expect(await hasPdf()).toBe(false);
+    expect((await call("POST", "/1010001/sent")).status).toBe(409);
+    expect(erechnung.sent.size).toBe(0);
+
+    await call("POST", "/1010001/render");
+    expect(await hasPdf()).toBe(true);
+    expect((await call("POST", "/1010001/sent")).status).toBe(204);
   });
 
   it("keeps the draft with its number when odisee fails, and renders it again on request", async () => {

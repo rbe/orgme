@@ -11,8 +11,9 @@ import { DesignView } from "../../core/components/DesignView.tsx";
 import { useTexts } from "../../core/lib/language.ts";
 import { BuyerPersons } from "../components/BuyerPersons.tsx";
 import {
-  InvoiceForm,
-  type InvoiceFormProps,
+  ChangeInvoiceForm,
+  NewInvoiceForm,
+  type ChangeInvoiceFormProps,
 } from "../components/InvoiceForm.tsx";
 import { InvoiceTable } from "../components/InvoiceTable.tsx";
 import { earlierBuyers } from "../lib/earlierBuyers.ts";
@@ -35,7 +36,7 @@ interface Problem {
 }
 
 /** The four writes of the page, and the problem of the last one. */
-function useInvoiceWrites(editing: Editing, closeForm: () => void) {
+function useInvoiceWrites(closeForm: () => void) {
   const qc = useQueryClient();
   const [problem, setProblem] = useState<Problem | null>(null);
   const refresh = () => qc.invalidateQueries({ queryKey: INVOICES_QUERY_KEY });
@@ -54,11 +55,8 @@ function useInvoiceWrites(editing: Editing, closeForm: () => void) {
     void refresh();
   }
 
-  const save = useMutation({
-    mutationFn: (draft: InvoiceDraft) =>
-      editing?.kind === "change"
-        ? invoiceApi.change(editing.invoice.invoiceNumber, draft)
-        : invoiceApi.create(draft),
+  const create = useMutation({
+    mutationFn: invoiceApi.create,
     onSuccess: afterRender,
     onError: (e: Error) => onError(e, null),
   });
@@ -77,12 +75,26 @@ function useInvoiceWrites(editing: Editing, closeForm: () => void) {
     onSuccess: afterWrite,
     onError,
   });
-  const busy = [save, render, markSent, remove].some((m) => m.isPending);
-  return { problem, busy, save, render, markSent, remove };
+  /** One write of the open form, which says itself when it failed. */
+  async function store(number: string, draft: InvoiceDraft) {
+    await invoiceApi.change(number, draft);
+    afterWrite();
+  }
+  const busy = [create, render, markSent, remove].some((m) => m.isPending);
+  return { problem, busy, create, store, render, markSent, remove };
+}
+
+interface FormOrReasonProps extends Omit<
+  ChangeInvoiceFormProps,
+  "sellers" | "editing"
+> {
+  /** The draft that the owner changes; absent for a new invoice. */
+  editing?: InvoiceJson;
+  onCreate: (draft: InvoiceDraft) => void;
 }
 
 /** The form once the senders are known, or why there is no form. */
-function FormOrReason(props: Omit<InvoiceFormProps, "sellers">) {
+function FormOrReason({ editing, onCreate, ...props }: FormOrReasonProps) {
   const t = useTexts(INVOICE_TEXTS);
   const { data, isError, refetch } = useQuery({
     queryKey: SELLERS_QUERY_KEY,
@@ -95,14 +107,19 @@ function FormOrReason(props: Omit<InvoiceFormProps, "sellers">) {
       </ErrorState>
     );
   if (!data) return <p role="status">{t("sellersLoading")}</p>;
+  const form = { sellers: data.sellers, ...props };
   if (data.sellers.length > 0)
-    return <InvoiceForm sellers={data.sellers} {...props} />;
+    return editing ? (
+      <ChangeInvoiceForm editing={editing} {...form} />
+    ) : (
+      <NewInvoiceForm onCreate={onCreate} {...form} />
+    );
   return (
     <Card>
       <p>
         {t("noSeller")} <Link to="/settings">{t("toSettings")}</Link>
       </p>
-      <Btn variant="secondary" onClick={props.onCancel}>
+      <Btn variant="secondary" onClick={props.onClose}>
         {t("close")}
       </Btn>
     </Card>
@@ -139,10 +156,8 @@ function InvoicesPage() {
     queryFn: invoiceApi.list,
     retry: false,
   });
-  const { problem, busy, save, render, markSent, remove } = useInvoiceWrites(
-    editing,
-    () => setEditing(null),
-  );
+  const { problem, busy, create, store, render, markSent, remove } =
+    useInvoiceWrites(() => setEditing(null));
   const { newInvoice, remember } = useOpener(editing !== null);
   const rows = data?.invoices ?? [];
 
@@ -183,8 +198,10 @@ function InvoicesPage() {
           buyers={earlierBuyers(rows)}
           editing={editing.kind === "change" ? editing.invoice : undefined}
           busy={busy}
-          onSubmit={(draft) => save.mutate(draft)}
-          onCancel={() => setEditing(null)}
+          onCreate={create.mutate}
+          onStore={store}
+          onRender={render.mutate}
+          onClose={() => setEditing(null)}
         />
       )}
 

@@ -54,7 +54,7 @@ The port in the pod comes from rule 8 of the contract (`SUBSYSTEM_PORTS` in `src
 Two shared packages ship as Git tags:
 
 - `@rbe/orgme-contract` holds the rule text, an OpenAPI file, TypeScript types, the port table, and the check `orgme-contract-check`. OrgMe pins `v0.17.0`.
-- `@rbe/orgme-ui` holds the design package. OrgMe pins `v0.1.2`.
+- `@rbe/orgme-ui` holds the design package. OrgMe pins `v0.2.0`.
 
 ```mermaid
 flowchart LR

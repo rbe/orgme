@@ -296,7 +296,7 @@ describe("Todos", () => {
     expect(await within(dialog).findByText("Neuer Text")).toBeTruthy();
 
     fireEvent.click(within(dialog).getByRole("button", { name: "Schließen" }));
-    expect(screen.queryByRole("dialog")).toBeNull();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(document.activeElement).toBe(opener);
   });
 

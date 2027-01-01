@@ -18,7 +18,7 @@ import {
   useImperativeHandle,
   forwardRef,
   useEffect,
-  type MutableRefObject,
+  type RefObject,
 } from "react";
 import { LexicalComposer } from "@lexical/react/LexicalComposer";
 import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin";
@@ -66,37 +66,53 @@ import { MarkdownSourceView } from "./MarkdownSourceView.tsx";
 // ── Public API ────────────────────────────────────────────────────────────────
 
 export interface NoteEditorHandle {
-  triggerSave: () => void;
   setContent: (markdown: string) => void;
 }
 
 export interface NoteEditorProps {
   initialContent: string;
-  onSave: (markdown: string) => void;
-  onCancel: () => void;
-  /** Optional: fires (debounced) on every content change to keep parent in sync */
-  onContentChange?: (md: string) => void;
+  /** Runs on Escape. */
+  onClose: () => void;
+  /** Runs on each change of the text, and not when the editor only reads it. */
+  onContentChange: (md: string) => void;
+}
+
+/** A text from outside, and how the editor writes the same text. */
+interface ReadText {
+  given: string;
+  written: string;
+}
+
+/** Puts `given` into the editor. Call it in an update of the editor. */
+function $readMarkdown(given: string): ReadText {
+  $convertFromMarkdownString(given, TRANSFORMERS);
+  return { given, written: $convertToMarkdownString(TRANSFORMERS) };
+}
+
+/**
+ * The text of the editor. Reading a text alone can change its form, such as
+ * `*` to `-` in a list. That is no change of the owner, so the text stays as given.
+ */
+function $ownedMarkdown({ given, written }: ReadText): string {
+  const now = $convertToMarkdownString(TRANSFORMERS);
+  return now === written ? given : now;
 }
 
 // ── Inner component (needs composer context) ──────────────────────────────────
 
 interface InnerProps {
-  onSave: (markdown: string) => void;
-  onCancel: () => void;
-  onContentChange?: (md: string) => void;
-  latestMarkdownRef: MutableRefObject<string>;
+  onContentChange: (md: string) => void;
+  readRef: RefObject<ReadText>;
   view: "rich" | "source";
   setView: (v: "rich" | "source") => void;
   sourceContent: string;
   setSourceContent: (s: string) => void;
-  setContentRef: MutableRefObject<((md: string) => void) | null>;
+  setContentRef: RefObject<((md: string) => void) | null>;
 }
 
 function EditorInner({
-  onSave: _onSave,
-  onCancel: _onCancel,
   onContentChange,
-  latestMarkdownRef,
+  readRef,
   view,
   setView,
   sourceContent,
@@ -111,58 +127,34 @@ function EditorInner({
   useEffect(() => {
     setContentRef.current = (md: string) => {
       editor.update(() => {
-        $convertFromMarkdownString(md, TRANSFORMERS);
+        readRef.current = $readMarkdown(md);
       });
-      latestMarkdownRef.current = md;
       setSourceContent(md);
     };
     return () => {
       setContentRef.current = null;
     };
-  }, [editor, latestMarkdownRef, setSourceContent, setContentRef]);
+  }, [editor, readRef, setSourceContent, setContentRef]);
 
-  // Debounce ref for onContentChange
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  // A closed editor reports nothing more.
-  useEffect(
-    () => () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-    },
-    [],
-  );
-
+  // A chosen text reports here too, and the parent then knows it already.
   const handleChange = useCallback(
     (editorState: EditorState) => {
-      editorState.read(() => {
-        const md = $convertToMarkdownString(TRANSFORMERS);
-        latestMarkdownRef.current = md;
-
-        if (onContentChange) {
-          if (debounceRef.current) clearTimeout(debounceRef.current);
-          debounceRef.current = setTimeout(() => {
-            onContentChange(md);
-          }, 300);
-        }
-      });
+      editorState.read(() => onContentChange($ownedMarkdown(readRef.current)));
     },
-    [latestMarkdownRef, onContentChange],
+    [readRef, onContentChange],
   );
 
   function switchToSource() {
     editor.getEditorState().read(() => {
-      const md = $convertToMarkdownString(TRANSFORMERS);
-      setSourceContent(md);
-      latestMarkdownRef.current = md;
+      setSourceContent($ownedMarkdown(readRef.current));
     });
     setView("source");
   }
 
   function switchToRich() {
     editor.update(() => {
-      $convertFromMarkdownString(sourceContent, TRANSFORMERS);
+      readRef.current = $readMarkdown(sourceContent);
     });
-    latestMarkdownRef.current = sourceContent;
     setView("rich");
   }
 
@@ -211,14 +203,7 @@ function EditorInner({
             content={sourceContent}
             onChange={(md) => {
               setSourceContent(md);
-              latestMarkdownRef.current = md;
-              if (onContentChange) {
-                if (debounceRef.current) clearTimeout(debounceRef.current);
-                debounceRef.current = setTimeout(
-                  () => onContentChange(md),
-                  300,
-                );
-              }
+              onContentChange(md);
             }}
           />
         )}
@@ -230,17 +215,16 @@ function EditorInner({
 // ── Public component ──────────────────────────────────────────────────────────
 
 export const NoteEditor = forwardRef<NoteEditorHandle, NoteEditorProps>(
-  function NoteEditor(
-    { initialContent, onSave, onCancel, onContentChange },
-    ref,
-  ) {
-    const latestMarkdownRef = useRef<string>(initialContent);
+  function NoteEditor({ initialContent, onClose, onContentChange }, ref) {
+    const readRef = useRef<ReadText>({
+      given: initialContent,
+      written: initialContent,
+    });
     const [view, setView] = useState<"rich" | "source">("rich");
     const [sourceContent, setSourceContent] = useState(initialContent);
     const setContentCallbackRef = useRef<((md: string) => void) | null>(null);
 
     useImperativeHandle(ref, () => ({
-      triggerSave: () => onSave(latestMarkdownRef.current),
       setContent: (md: string) => setContentCallbackRef.current?.(md),
     }));
 
@@ -249,7 +233,7 @@ export const NoteEditor = forwardRef<NoteEditorHandle, NoteEditorProps>(
       theme: EditorTheme,
       onError: (err: Error) => console.error("[NoteEditor]", err),
       editorState: () => {
-        $convertFromMarkdownString(initialContent, TRANSFORMERS);
+        readRef.current = $readMarkdown(initialContent);
       },
       nodes: [
         HeadingNode,
@@ -273,15 +257,13 @@ export const NoteEditor = forwardRef<NoteEditorHandle, NoteEditorProps>(
           onKeyDown={(e) => {
             if (e.key === "Escape") {
               e.stopPropagation();
-              onCancel();
+              onClose();
             }
           }}
         >
           <EditorInner
-            onSave={onSave}
-            onCancel={onCancel}
             onContentChange={onContentChange}
-            latestMarkdownRef={latestMarkdownRef}
+            readRef={readRef}
             view={view}
             setView={setView}
             sourceContent={sourceContent}

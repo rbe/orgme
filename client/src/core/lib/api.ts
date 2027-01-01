@@ -1,3 +1,5 @@
+import { storeRequest } from "./storeRequest.ts";
+
 const BASE = "/api";
 
 async function req<T>(
@@ -5,12 +7,14 @@ async function req<T>(
   url: string,
   body?: unknown,
   signal?: AbortSignal,
+  init?: RequestInit,
 ): Promise<T> {
   const res = await fetch(`${BASE}${url}`, {
     method,
     headers: body ? { "Content-Type": "application/json" } : {},
     body: body ? JSON.stringify(body) : undefined,
     signal,
+    ...init,
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({ error: res.statusText }));
@@ -18,6 +22,17 @@ async function req<T>(
   }
   if (res.status === 204) return undefined as T;
   return res.json();
+}
+
+/** Writes a change of a form that stores each change at once. */
+function store<T>(url: string, body: unknown): Promise<T> {
+  return req<T>(
+    "PUT",
+    url,
+    body,
+    undefined,
+    storeRequest(JSON.stringify(body)),
+  );
 }
 
 /** Build a query string, omitting keys with undefined/null values */
@@ -256,7 +271,7 @@ export const api = {
       req<Entity>("POST", "/entities", { name, type }),
     /** Patch semantics: an omitted field leaves the stored value untouched. */
     update: (id: string, data: { name?: string; type?: EntityType }) =>
-      req<Entity>("PUT", `/entities/${id}`, data),
+      store<Entity>(`/entities/${id}`, data),
     delete: (id: string) => req<{ ok: boolean }>("DELETE", `/entities/${id}`),
     restore: (id: string) =>
       req<{ ok: boolean }>("POST", `/entities/${id}/restore`),
@@ -326,6 +341,10 @@ export const api = {
         opened?: OpenedEntry;
       },
     ) => req<Entry>("PUT", `/entries/${id}`, data),
+
+    /** One write of an open editor, which says itself when it failed. */
+    store: (id: string, data: Partial<OpenedEntry> & { opened: OpenedEntry }) =>
+      store<Entry>(`/entries/${id}`, data),
 
     delete: (id: string) => req<{ ok: boolean }>("DELETE", `/entries/${id}`),
     restore: (id: string) =>

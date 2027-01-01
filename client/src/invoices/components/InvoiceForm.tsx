@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Btn } from "@rbe/orgme-ui";
+import { Btn, leaveWhenStored, useAutosave } from "@rbe/orgme-ui";
 import { localDateKey } from "../../../../shared/src/kernel/dateKey.ts";
 import { invoiceTotals } from "../../../../shared/src/invoices/invoiceTotals.ts";
 import type {
@@ -9,6 +9,7 @@ import type {
   InvoiceSeller,
   InvoiceTotals,
 } from "../../../../shared/src/invoices/invoiceTypes.ts";
+import { CloseButtons, SaveLine } from "../../core/components/SaveLine.tsx";
 import { useLanguage, useTexts } from "../../core/lib/language.ts";
 import { formatAmount } from "../lib/formatAmount.ts";
 import { INVOICE_TEXTS, type InvoiceText } from "../lib/invoiceTexts.ts";
@@ -142,27 +143,8 @@ function useLineInputs(editing?: InvoiceJson) {
   return { inputs, setInputs, lines };
 }
 
-export interface InvoiceFormProps {
-  /** One or more senders. */
-  sellers: InvoiceSeller[];
-  /** The buyers of earlier invoices, offered by name. */
-  buyers: InvoiceBuyer[];
-  /** The invoice JSON of a draft that the owner changes; absent for a new invoice. */
-  editing?: InvoiceJson;
-  busy: boolean;
-  onSubmit: (draft: InvoiceDraft) => void;
-  onCancel: () => void;
-}
-
-/** The form of a new or a changed invoice (ADR-2026-12-19-pr2 decisions 1, 5, and 6). */
-export function InvoiceForm({
-  sellers,
-  buyers,
-  editing,
-  busy,
-  onSubmit,
-  onCancel,
-}: InvoiceFormProps) {
+/** The fields of the form, and the draft that they make. */
+function useInvoiceFields(sellers: InvoiceSeller[], editing?: InvoiceJson) {
   const t = useTexts(INVOICE_TEXTS);
   // The number of an invoice holds its tenant and its number range.
   const [tenant, setTenant] = useState(
@@ -174,8 +156,6 @@ export function InvoiceForm({
   const [dates, setDates] = useState(() => startDates(editing));
   const [buyer, setBuyer] = useState(editing?.buyer ?? EMPTY_BUYER);
   const { inputs, setInputs, lines } = useLineInputs(editing);
-  const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => heading.current?.focus(), []);
 
   const seller = sellers.find((s) => s.tenant === tenant);
   const totals = lines.every(isComplete)
@@ -187,39 +167,47 @@ export function InvoiceForm({
     const number = lines.findIndex((line) => !isComplete(line)) + 1;
     return number > 0 ? t("missingLine", { number }) : null;
   };
-  const missing = firstMissing();
+  const draft: InvoiceDraft = {
+    tenant,
+    range: Number(range),
+    ...dates,
+    currency: "EUR",
+    buyer,
+    lines,
+  };
+  return {
+    ...{ tenant, setTenant, range, setRange, dates, setDates },
+    ...{ buyer, setBuyer, inputs, setInputs, totals, draft },
+    missing: firstMissing(),
+  };
+}
 
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    if (missing) return;
-    onSubmit({
-      tenant,
-      range: Number(range),
-      ...dates,
-      currency: "EUR",
-      buyer,
-      lines,
-    });
-  }
+interface InvoiceFieldsProps {
+  fields: ReturnType<typeof useInvoiceFields>;
+  sellers: InvoiceSeller[];
+  /** The buyers of earlier invoices, offered by name. */
+  buyers: InvoiceBuyer[];
+  /** The tenant and the number range of a given number stay. */
+  isNumbered: boolean;
+}
 
+function InvoiceFields({
+  fields,
+  sellers,
+  buyers,
+  isNumbered,
+}: InvoiceFieldsProps) {
+  const t = useTexts(INVOICE_TEXTS);
+  const { dates, totals } = fields;
   return (
-    <form
-      className="ui-card invoices-form"
-      onSubmit={submit}
-      aria-label={t("form")}
-    >
-      <h2 ref={heading} tabIndex={-1}>
-        {editing
-          ? t("changeInvoice", { number: editing.invoiceNumber })
-          : t("newInvoice")}
-      </h2>
+    <>
       <div className="design-view-fields">
         <label className="design-view-field">
           {t("tenant")}
           <select
-            value={tenant}
-            disabled={editing !== undefined}
-            onChange={(e) => setTenant(Number(e.target.value))}
+            value={fields.tenant}
+            disabled={isNumbered}
+            onChange={(e) => fields.setTenant(Number(e.target.value))}
           >
             {sellers.map((s) => (
               <option key={s.tenant} value={s.tenant}>
@@ -233,9 +221,9 @@ export function InvoiceForm({
           <input
             inputMode="numeric"
             pattern="[0-9]{1,2}"
-            value={range}
-            disabled={editing !== undefined}
-            onChange={(e) => setRange(e.target.value)}
+            value={fields.range}
+            disabled={isNumbered}
+            onChange={(e) => fields.setRange(e.target.value)}
           />
         </label>
         {DATE_FIELDS.map(([key, label]) => (
@@ -244,30 +232,155 @@ export function InvoiceForm({
             <input
               type="date"
               value={dates[key]}
-              onChange={(e) => setDates({ ...dates, [key]: e.target.value })}
+              onChange={(e) =>
+                fields.setDates({ ...dates, [key]: e.target.value })
+              }
             />
           </label>
         ))}
       </div>
 
       <h3 className="ui-section-title">{t("buyer")}</h3>
-      <BuyerFields buyer={buyer} earlier={buyers} onChange={setBuyer} />
+      <BuyerFields
+        buyer={fields.buyer}
+        earlier={buyers}
+        onChange={fields.setBuyer}
+      />
 
       <h3 className="ui-section-title">{t("lines")}</h3>
-      <InvoiceLines lines={inputs} onChange={setInputs} />
+      <InvoiceLines lines={fields.inputs} onChange={fields.setInputs} />
 
       {totals && <Totals {...totals} />}
+    </>
+  );
+}
 
+/** The heading of the form, which gets the focus when the form opens. */
+function FormHeading({ children }: { children: string }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => heading.current?.focus(), []);
+  return (
+    <h2 ref={heading} tabIndex={-1}>
+      {children}
+    </h2>
+  );
+}
+
+interface FormProps {
+  /** One or more senders. */
+  sellers: InvoiceSeller[];
+  /** The buyers of earlier invoices, offered by name. */
+  buyers: InvoiceBuyer[];
+  busy: boolean;
+  onClose: () => void;
+}
+
+export interface NewInvoiceFormProps extends FormProps {
+  onCreate: (draft: InvoiceDraft) => void;
+}
+
+/** The form of a new invoice (ADR-2026-12-19-pr2 decisions 1, 5, and 6). */
+export function NewInvoiceForm({
+  sellers,
+  buyers,
+  busy,
+  onCreate,
+  onClose,
+}: NewInvoiceFormProps) {
+  const t = useTexts(INVOICE_TEXTS);
+  const fields = useInvoiceFields(sellers);
+  const { missing, draft } = fields;
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!missing) onCreate(draft);
+  }
+
+  return (
+    <form
+      className="ui-card invoices-form"
+      onSubmit={submit}
+      aria-label={t("form")}
+    >
+      <FormHeading>{t("newInvoice")}</FormHeading>
+      <InvoiceFields
+        fields={fields}
+        sellers={sellers}
+        buyers={buyers}
+        isNumbered={false}
+      />
       <p className="invoices-missing" role="status">
         {missing}
       </p>
       <div className="design-view-actions">
         <Btn type="submit" disabled={missing !== null || busy}>
-          {t(editing ? "saveAndCreate" : "create")}
+          {t("create")}
         </Btn>
-        <Btn variant="secondary" onClick={onCancel}>
+        <Btn variant="secondary" onClick={onClose}>
           {t("cancel")}
         </Btn>
+      </div>
+    </form>
+  );
+}
+
+export interface ChangeInvoiceFormProps extends FormProps {
+  /** The invoice JSON of the draft that the owner changes. */
+  editing: InvoiceJson;
+  /** Stores the draft without a new PDF. */
+  onStore: (number: string, draft: InvoiceDraft) => Promise<unknown>;
+  /** Makes the PDF of the stored draft. */
+  onRender: (number: string) => void;
+}
+
+/** The form of a draft. It stores each change at once, and the PDF waits for a click (ADR-2026-12-19-pr2 decision 5). */
+export function ChangeInvoiceForm({
+  sellers,
+  buyers,
+  busy,
+  editing,
+  onStore,
+  onRender,
+  onClose,
+}: ChangeInvoiceFormProps) {
+  const t = useTexts(INVOICE_TEXTS);
+  const number = editing.invoiceNumber;
+  const fields = useInvoiceFields(sellers, editing);
+  const { missing, draft, dates, buyer, inputs } = fields;
+  const save = useAutosave(
+    missing ? null : draft,
+    (changed) => onStore(number, changed),
+    { typed: { dates, buyer, inputs } },
+  );
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    void leaveWhenStored(save, () => onRender(number));
+  }
+
+  return (
+    <form
+      className="ui-card invoices-form"
+      onSubmit={submit}
+      onBlur={save.onBlur}
+      aria-label={t("form")}
+    >
+      <FormHeading>{t("changeInvoice", { number })}</FormHeading>
+      <InvoiceFields
+        fields={fields}
+        sellers={sellers}
+        buyers={buyers}
+        isNumbered
+      />
+      <SaveLine
+        save={save}
+        invalid={t("notStored", { reason: missing ?? "" })}
+      />
+      <div className="design-view-actions">
+        <Btn type="submit" disabled={missing !== null || busy}>
+          {t("createPdf")}
+        </Btn>
+        <CloseButtons save={save} onDone={onClose} />
       </div>
     </form>
   );

@@ -12,9 +12,9 @@ const DE = {
   collapse: "Notiz vom {date} einklappen",
   edit: "Bearbeiten",
   agent: "Agent",
-  save: "Speichern",
-  saving: "Speichern…",
-  cancel: "Abbrechen",
+  textMissing: "Noch nicht gespeichert: Die Notiz braucht einen Text.",
+  changedMeanwhile:
+    "Die Notiz wurde inzwischen geändert. Kopiere deinen Text, schließe die Notiz und öffne sie erneut.",
 };
 
 export const NOTE_TEXTS: Texts<keyof typeof DE> = {
@@ -31,8 +31,8 @@ export const NOTE_TEXTS: Texts<keyof typeof DE> = {
     collapse: "Collapse the note of {date}",
     edit: "Edit",
     agent: "Agent",
-    save: "Save",
-    saving: "Saving…",
-    cancel: "Cancel",
+    textMissing: "Not saved yet: the note needs a text.",
+    changedMeanwhile:
+      "The note changed in the meantime. Copy your text, close the note, and open it again.",
   },
 };

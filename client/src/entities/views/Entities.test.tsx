@@ -246,13 +246,16 @@ describe("the page of one entity", () => {
     await waitFor(() => expect(screen.queryByText(newest)).toBeNull());
   });
 
-  it("refuses an empty name and saves a new one", async () => {
+  it("does not store an empty name, and stores a new one", async () => {
     const calls = stubApi(answerAnna);
     show("/entity/p1");
     fireEvent.click(await screen.findByRole("button", { name: "Umbenennen" }));
     const name = screen.getByLabelText("Name");
     fireEvent.change(name, { target: { value: "  " } });
     fireEvent.submit(name);
+    expect(
+      await screen.findByText("Noch nicht gespeichert: Der Name fehlt."),
+    ).toBeTruthy();
     expect(calls.some((c) => c.method === "PUT")).toBe(false);
 
     fireEvent.change(name, { target: { value: "Anna B." } });

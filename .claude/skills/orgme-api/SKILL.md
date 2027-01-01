@@ -66,7 +66,7 @@ Every other route of `/api` answers `401` `{ error }` without the cookie of the 
 - `GET /api/entries` → `Entry[]`, newest first. Query: `date`, `deadline`, `dueUntil`, `followUpUntil`, `entityId`, `type`, `status`, `priority`, `complexity`, `deleted=1`, `limit`, `offset`, `finishedLimit`. Without a limit, the answer has every entry. `finishedLimit` keeps only the newest finished tasks and every open one, before `limit` and `offset`. `400` when one of the three is no whole number of 0 or more.
   `dueUntil` keeps what is not finished and due on that day or before. `followUpUntil` does the same for the follow-up. `400` when one of them is no date.
 - `repeat` on `POST /api/entries` and `PUT /api/entries/:id`: the repeat rule of a task, as `1m` or `2w` (ADR-2027-01-01-6ey). `""` ends it. `400` for another form and for a `type` of note or event. A `POST` with `classify: true` and no `type` is a task, or what the AI says; then a note or an event is saved without `repeat`. An answer can hold `1m@31`, which names the wanted day of the month. The newest task of a repetition holds the rule. OrgMe adds the next task on its date, and a past deadline adds the missed ones with the write.
-- `duration` on `POST` and `PUT /api/entries`: the length of an event, as `90m` or `2d` for whole days (ADR-2027-01-01-rs6). `""` clears it on `PUT`. `400` for another form and for a note or a task. `PUT` also takes `time` (`HH:MM`) and `opened` (`{content, date, time, duration}`, as the editor opened them): `409` when the entry has changed since. `Entry` also has `last_day` and `location`, which no route takes.
+- `duration` on `POST` and `PUT /api/entries`: the length of an event, as `90m` or `2d` for whole days (ADR-2027-01-01-rs6). `""` clears it on `PUT`. `400` for another form and for a note or a task. `PUT` also takes `time` (`HH:MM`) and `opened` (`{content, date, time, duration}`, as the editor opened them): `409` when the entry has changed since, except when it already holds the sent values. `Entry` also has `last_day` and `location`, which no route takes.
 - `GET /api/entities/:id` → `CountedEntity`: the `Entity` with `counts` (`entries`, `openTasks`, `finishedTasks`), without the deleted entries. `404` when it is unknown.
 
 ---
@@ -103,18 +103,18 @@ The list of subsystems is `subsystems.json` in the data root ([ADR-0025](../../.
 
 Invoices with rbe/erechnung and rbe/odisee ([ADR-2026-12-19-pr2](../../../docs/adr/ADR-2026-12-19-pr2.md)). OrgMe stores only the sellers (setting `invoiceSellers`); the invoice JSON and the PDFs are in the data folder of erechnung. An error is `{ error }` in German and names the program and the step; `409` when erechnung or odisee is not listed or not started. DTOs in `shared/src/invoices/invoiceTypes.ts`: `InvoiceSeller`, `InvoiceSellerList`, `InvoiceDraft`, `InvoiceJson`, `InvoiceList`, `InvoiceRow`, `InvoiceRendered`.
 
-| Method | Path                                     | Response                                                                                                      |
-| ------ | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| GET    | `/api/invoices/sellers`                  | `InvoiceSellerList`, ordered by tenant                                                                        |
-| PUT    | `/api/invoices/sellers/:tenant`          | the stored `InvoiceSeller`; `400` for a missing field or a tenant outside 1 to 9                              |
-| PUT    | `/api/invoices/sellers/:tenant/template` | `204`; raw `.odt` body up to 25 MB, stored as the next revision in odisee; `409` without a seller             |
-| GET    | `/api/invoices`                          | `InvoiceList`: each given number with `state` `draft` or `sent`, its invoice JSON, and `hasPdf`; newest first |
-| POST   | `/api/invoices`                          | `201` `InvoiceRendered`: body `InvoiceDraft`; `problem` names a failed step after the number was given        |
-| PUT    | `/api/invoices/:number`                  | `InvoiceRendered`: changes a draft; `404` when not given, `409` when sent                                     |
-| POST   | `/api/invoices/:number/render`           | `InvoiceRendered`: renders the stored invoice JSON of a draft again                                           |
-| POST   | `/api/invoices/:number/sent`             | `204`; the number is then final                                                                               |
-| DELETE | `/api/invoices/:number`                  | `204`; `409` when sent                                                                                        |
-| GET    | `/api/invoices/:number/pdf`              | the PDF with the ZUGFeRD XML, `application/pdf`                                                               |
+| Method | Path                                     | Response                                                                                                                         |
+| ------ | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/api/invoices/sellers`                  | `InvoiceSellerList`, ordered by tenant                                                                                           |
+| PUT    | `/api/invoices/sellers/:tenant`          | the stored `InvoiceSeller`; `400` for a missing field or a tenant outside 1 to 9                                                 |
+| PUT    | `/api/invoices/sellers/:tenant/template` | `204`; raw `.odt` body up to 25 MB, stored as the next revision in odisee; `409` without a seller                                |
+| GET    | `/api/invoices`                          | `InvoiceList`: each given number with `state` `draft` or `sent`, its invoice JSON, and `hasPdf` (a current PDF); newest first    |
+| POST   | `/api/invoices`                          | `201` `InvoiceRendered`: body `InvoiceDraft`; `problem` names a failed step after the number was given                           |
+| PUT    | `/api/invoices/:number`                  | `InvoiceRendered`: changes a draft and renders it, or only stores it with `?render=false`; `404` when not given, `409` when sent |
+| POST   | `/api/invoices/:number/render`           | `InvoiceRendered`: renders the stored invoice JSON of a draft again                                                              |
+| POST   | `/api/invoices/:number/sent`             | `204`; the number is then final; `409` without a current PDF                                                                     |
+| DELETE | `/api/invoices/:number`                  | `204`; `409` when sent                                                                                                           |
+| GET    | `/api/invoices/:number/pdf`              | the PDF with the ZUGFeRD XML, `application/pdf`                                                                                  |
 
 ## `POST /mcp` (mounted at `/mcp`)
 

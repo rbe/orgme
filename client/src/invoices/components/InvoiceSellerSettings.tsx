@@ -1,7 +1,11 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type RefObject } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Btn, Card } from "@rbe/orgme-ui";
-import type { InvoiceSeller } from "../../../../shared/src/invoices/invoiceTypes.ts";
+import { Btn, Card, mayLeave, useAutosave, type Autosave } from "@rbe/orgme-ui";
+import type {
+  InvoiceSeller,
+  InvoiceSellerList,
+} from "../../../../shared/src/invoices/invoiceTypes.ts";
+import { SaveLine } from "../../core/components/SaveLine.tsx";
 import { useTexts } from "../../core/lib/language.ts";
 import { SELLERS_QUERY_KEY, invoiceApi } from "../lib/invoiceApi.ts";
 import { INVOICE_TEXTS, type InvoiceText } from "../lib/invoiceTexts.ts";
@@ -73,39 +77,163 @@ function TemplateUpload({
   );
 }
 
+/** What an invoice needs of its sender, as the server checks it. */
+function firstMissing(seller: InvoiceSeller): InvoiceText | null {
+  const optional = seller.smallBusiness ? ["contact", "vatId"] : ["contact"];
+  const missing = TEXT_FIELDS.find(
+    ([key]) => !optional.includes(key) && String(seller[key]).trim() === "",
+  );
+  return missing?.[1] ?? null;
+}
+
+function SellerFields({
+  seller,
+  onChange,
+}: {
+  seller: InvoiceSeller;
+  onChange: (seller: InvoiceSeller) => void;
+}) {
+  const t = useTexts(INVOICE_TEXTS);
+  return (
+    <>
+      <div className="design-view-fields">
+        {TEXT_FIELDS.map(([key, label]) => (
+          <label key={key} className="design-view-field">
+            {t(label)}
+            <input
+              value={String(seller[key])}
+              onChange={(e) => onChange({ ...seller, [key]: e.target.value })}
+            />
+          </label>
+        ))}
+      </div>
+      <label className="invoices-check">
+        <input
+          type="checkbox"
+          checked={seller.smallBusiness}
+          onChange={(e) =>
+            onChange({ ...seller, smallBusiness: e.target.checked })
+          }
+        />
+        {t("smallBusiness")}
+      </label>
+    </>
+  );
+}
+
+/** Puts a stored sender into the list, without another read. */
+function useSellerWrite() {
+  const qc = useQueryClient();
+  return async (seller: InvoiceSeller) => {
+    const stored = await invoiceApi.saveSeller(seller);
+    qc.setQueryData<InvoiceSellerList>(SELLERS_QUERY_KEY, (now) => {
+      const others = (now?.sellers ?? []).filter(
+        (s) => s.tenant !== stored.tenant,
+      );
+      const sellers = [...others, stored].sort((a, b) => a.tenant - b.tenant);
+      return { sellers };
+    });
+  };
+}
+
+function NewSeller({
+  tenant,
+  onCreated,
+}: {
+  tenant: number;
+  onCreated: () => void;
+}) {
+  const t = useTexts(INVOICE_TEXTS);
+  const [seller, setSeller] = useState(() => emptySeller(tenant));
+  const write = useSellerWrite();
+  const create = useMutation({
+    mutationFn: write,
+    meta: { errorHandledLocally: true },
+    onSuccess: onCreated,
+  });
+  return (
+    <>
+      <SellerFields seller={seller} onChange={setSeller} />
+      <div className="design-view-actions">
+        <Btn disabled={create.isPending} onClick={() => create.mutate(seller)}>
+          {t("createSeller")}
+        </Btn>
+      </div>
+      <p className="ui-sub">{t("saveFirst")}</p>
+      {create.error && (
+        <p className="ui-error" role="alert">
+          {create.error.message}
+        </p>
+      )}
+    </>
+  );
+}
+
+/** The fields of a stored sender. Each change is stored at once. */
+function StoredSeller({
+  stored,
+  saveRef,
+}: {
+  stored: InvoiceSeller;
+  saveRef: RefObject<Autosave | null>;
+}) {
+  const t = useTexts(INVOICE_TEXTS);
+  const { tenant } = stored;
+  const [seller, setSeller] = useState(stored);
+  const missing = firstMissing(seller);
+  const save = useAutosave(missing ? null : seller, useSellerWrite(), {
+    leave: invoiceApi.saveSeller,
+    typed: seller,
+    ref: saveRef,
+  });
+  const upload = useMutation({
+    mutationFn: async (file: File) => {
+      // The server stores the template under the name of the stored sender.
+      if (await save.flush()) await invoiceApi.uploadTemplate(tenant, file);
+      return !save.stuck;
+    },
+    meta: { errorHandledLocally: true },
+  });
+  return (
+    <div onBlur={save.onBlur}>
+      <SellerFields seller={seller} onChange={setSeller} />
+      <SaveLine
+        save={save}
+        invalid={missing ? t("fieldMissing", { field: t(missing) }) : ""}
+      />
+      <div className="design-view-actions">
+        <TemplateUpload
+          disabled={save.stuck || upload.isPending}
+          onPick={(file) => upload.mutate(file)}
+        />
+      </div>
+      <p className="ui-sub" role="status">
+        {upload.isSuccess ? t("templateSaved", { tenant }) : ""}
+      </p>
+      {upload.error && (
+        <p className="ui-error" role="alert">
+          {upload.error.message}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** The senders of the invoices, one for each tenant digit (ADR-2026-12-19-pr2 decisions 1 and 2). */
 export function InvoiceSellerSettings() {
   const t = useTexts(INVOICE_TEXTS);
-  const qc = useQueryClient();
   const { data, isError, refetch } = useQuery({
     queryKey: SELLERS_QUERY_KEY,
     queryFn: invoiceApi.sellers,
   });
   const [tenant, setTenant] = useState(1);
-  const [form, setForm] = useState<InvoiceSeller | null>(null);
-  const [message, setMessage] = useState("");
+  const openForm = useRef<Autosave | null>(null);
+  const tenantSelect = useRef<HTMLSelectElement>(null);
   const stored = data?.sellers.find((s) => s.tenant === tenant);
-  const shown =
-    form?.tenant === tenant ? form : (stored ?? emptySeller(tenant));
 
-  const onError = (e: Error) => setMessage(e.message);
-  const save = useMutation({
-    mutationFn: invoiceApi.saveSeller,
-    onSuccess: () => {
-      setMessage(t("sellerSaved", { tenant }));
-      setForm(null);
-      void qc.invalidateQueries({ queryKey: SELLERS_QUERY_KEY });
-    },
-    onError,
-  });
-  const upload = useMutation({
-    mutationFn: (file: File) => invoiceApi.uploadTemplate(tenant, file),
-    onSuccess: () => setMessage(t("templateSaved", { tenant })),
-    onError,
-  });
-
-  const set = (key: keyof InvoiceSeller, value: string | boolean) =>
-    setForm({ ...shown, [key]: value });
+  async function choose(next: number) {
+    if (await mayLeave(openForm)) setTenant(next);
+  }
 
   return (
     <Card title={t("title")}>
@@ -126,11 +254,9 @@ export function InvoiceSellerSettings() {
             <label className="design-view-field">
               {t("tenant")}
               <select
+                ref={tenantSelect}
                 value={tenant}
-                onChange={(e) => {
-                  setTenant(Number(e.target.value));
-                  setMessage("");
-                }}
+                onChange={(e) => void choose(Number(e.target.value))}
               >
                 {TENANTS.map((n) => (
                   <option key={n} value={n}>
@@ -141,37 +267,17 @@ export function InvoiceSellerSettings() {
                 ))}
               </select>
             </label>
-            {TEXT_FIELDS.map(([key, label]) => (
-              <label key={key} className="design-view-field">
-                {t(label)}
-                <input
-                  value={String(shown[key])}
-                  onChange={(e) => set(key, e.target.value)}
-                />
-              </label>
-            ))}
           </div>
-          <label className="invoices-check">
-            <input
-              type="checkbox"
-              checked={shown.smallBusiness}
-              onChange={(e) => set("smallBusiness", e.target.checked)}
+          {stored ? (
+            <StoredSeller key={tenant} stored={stored} saveRef={openForm} />
+          ) : (
+            <NewSeller
+              key={tenant}
+              tenant={tenant}
+              // The button goes, so the focus gets a place that stays.
+              onCreated={() => tenantSelect.current?.focus()}
             />
-            {t("smallBusiness")}
-          </label>
-          <div className="design-view-actions">
-            <Btn disabled={save.isPending} onClick={() => save.mutate(shown)}>
-              {t("saveSeller")}
-            </Btn>
-            <TemplateUpload
-              disabled={!stored || upload.isPending}
-              onPick={(file) => upload.mutate(file)}
-            />
-          </div>
-          {!stored && <p className="ui-sub">{t("saveFirst")}</p>}
-          <p className="ui-sub" role="status">
-            {message}
-          </p>
+          )}
         </>
       )}
     </Card>

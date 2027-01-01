@@ -64,18 +64,35 @@ async function issuedNumbers(erechnung: Caller): Promise<IssuedNumber[]> {
   );
 }
 
-/** The names of the files of the folder `invoices/` of erechnung. */
-async function invoiceFiles(erechnung: Caller): Promise<Set<string>> {
+/** When each file of the data folder of erechnung changed last, by its name. */
+async function fileTimes(erechnung: Caller): Promise<Map<string, number>> {
   const body = (await callProgramJson(erechnung, {
     program: "erechnung",
     step: "Dateien lesen",
     method: "GET",
     path: "/files",
-  })) as { files?: { name?: unknown }[] };
-  const names = (body?.files ?? [])
-    .map((f) => f.name)
-    .filter((n) => typeof n === "string");
-  return new Set(names as string[]);
+  })) as { files?: { name?: unknown; modified?: unknown }[] };
+  return new Map(
+    (body?.files ?? []).map((f) => [
+      String(f.name),
+      Date.parse(String(f.modified)),
+    ]),
+  );
+}
+
+/**
+ * Whether the PDF of `number` can be opened. The PDF of a draft counts only
+ * when it is not older than the invoice JSON, because a change of the draft is
+ * stored without a new PDF (decision 5).
+ */
+function hasCurrentPdf(
+  times: Map<string, number>,
+  { number, sent }: IssuedNumber,
+): boolean {
+  const pdf = times.get(pdfFile(number));
+  const json = times.get(jsonFile(number));
+  if (pdf === undefined) return false;
+  return sent || json === undefined || pdf >= json;
 }
 
 /** The invoice JSON of `number`, or `null` when it is missing or not JSON. */
@@ -102,14 +119,15 @@ async function readInvoiceJson(
 export async function listInvoices(dataRoot: string): Promise<InvoiceList> {
   const erechnung = programCaller(dataRoot, "erechnung");
   const numbers = await issuedNumbers(erechnung);
-  const files = await invoiceFiles(erechnung);
+  const times = await fileTimes(erechnung);
   const invoices: InvoiceRow[] = [];
-  for (const { number, sent } of numbers) {
+  for (const issued of numbers) {
+    const { number, sent } = issued;
     invoices.push({
       number,
       state: sent ? "sent" : "draft",
       invoice: await readInvoiceJson(erechnung, number),
-      hasPdf: files.has(pdfFile(number)),
+      hasPdf: hasCurrentPdf(times, issued),
     });
   }
   invoices.sort((a, b) => b.number.localeCompare(a.number));
@@ -289,12 +307,36 @@ export function changeInvoice(
   return oneAtATime(number, () => writeDraft(dataRoot, store, number, draft));
 }
 
+/** Writes the changed form of the draft `number`. Its PDF is then out of date. */
+export function storeInvoice(
+  dataRoot: string,
+  store: SettingStore,
+  number: string,
+  draft: InvoiceDraft,
+): Promise<InvoiceRendered> {
+  return oneAtATime(number, async () => {
+    await storeDraft(dataRoot, store, number, draft);
+    return { number, problem: null };
+  });
+}
+
 async function writeDraft(
   dataRoot: string,
   store: SettingStore,
   number: string,
   draft: InvoiceDraft,
 ): Promise<InvoiceRendered> {
+  const stored = await storeDraft(dataRoot, store, number, draft);
+  const erechnung = programCaller(dataRoot, "erechnung");
+  return renderedAnswer(dataRoot, erechnung, stored.invoice, stored.seller);
+}
+
+async function storeDraft(
+  dataRoot: string,
+  store: SettingStore,
+  number: string,
+  draft: InvoiceDraft,
+): Promise<{ invoice: InvoiceJson; seller: InvoiceSeller }> {
   const erechnung = programCaller(dataRoot, "erechnung");
   await requireDraft(erechnung, number);
   const own = { ...draft, ...rangeOfNumber(number) };
@@ -306,7 +348,7 @@ async function writeDraft(
     JSON.stringify(invoice, null, 2),
     "Rechnung speichern",
   );
-  return renderedAnswer(dataRoot, erechnung, invoice, seller);
+  return { invoice, seller };
 }
 
 /** The stored invoice JSON of `number`, or InvoiceProblem 404. */
@@ -396,7 +438,7 @@ export async function deleteInvoice(
 }
 
 /** Marks `number` as sent; the number is then final. */
-export async function markInvoiceSent(
+async function markInvoiceSent(
   dataRoot: string,
   number: string,
 ): Promise<void> {
@@ -410,9 +452,8 @@ export async function markInvoiceSent(
 }
 
 /**
- * Marks the draft `number` as sent for the assistant. A sent invoice is never
- * rendered again, so a draft without a PDF of its last state is refused; the
- * page offers its button only beside a PDF.
+ * Marks the draft `number` as sent. A sent invoice is never rendered again, so
+ * a draft without a PDF of its last state is refused.
  */
 export function finishInvoice(dataRoot: string, number: string): Promise<void> {
   return oneAtATime(number, async () => {

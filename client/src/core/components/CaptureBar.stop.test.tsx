@@ -85,9 +85,9 @@ describe("CaptureBar stop", () => {
     fireEvent.change(textarea, { target: { value: "morgen Zahnarzt" } });
     fireEvent.keyDown(textarea, { key: "Enter" });
 
-    fireEvent.click(await screen.findByLabelText("Speichern stoppen"));
+    fireEvent.click(await screen.findByLabelText("Anlegen stoppen"));
 
-    await screen.findByLabelText("Eintrag speichern");
+    await screen.findByLabelText("Eintrag anlegen");
     expect(saves).toHaveLength(1);
     expect(saves[0]!.aborted).toBe(true);
     expect(textarea.value).toBe("morgen Zahnarzt");
@@ -99,12 +99,12 @@ describe("CaptureBar stop", () => {
     const textarea = renderBar();
     fireEvent.change(textarea, { target: { value: "morgen Zahnarzt" } });
     fireEvent.keyDown(textarea, { key: "Enter" });
-    await screen.findByLabelText("Speichern stoppen");
+    await screen.findByLabelText("Anlegen stoppen");
 
     fireEvent.keyDown(textarea, { key: "Escape" });
 
     await waitFor(() => expect(saves[0]?.aborted).toBe(true));
-    await screen.findByLabelText("Eintrag speichern");
+    await screen.findByLabelText("Eintrag anlegen");
     expect(textarea.value).toBe("morgen Zahnarzt");
   });
 
@@ -113,7 +113,7 @@ describe("CaptureBar stop", () => {
     const textarea = renderBar();
     fireEvent.change(textarea, { target: { value: "morgen Zahnarzt" } });
     fireEvent.keyDown(textarea, { key: "Enter" });
-    await screen.findByLabelText("Speichern stoppen");
+    await screen.findByLabelText("Anlegen stoppen");
 
     fireEvent.keyDown(textarea, { key: "Enter" });
 

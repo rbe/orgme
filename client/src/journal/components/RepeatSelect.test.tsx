@@ -114,7 +114,7 @@ describe("the repetition in the capture bar", () => {
     fireEvent.change(screen.getByLabelText("Neuer Eintrag"), {
       target: { value: text },
     });
-    fireEvent.click(screen.getByLabelText("Eintrag speichern"));
+    fireEvent.click(screen.getByLabelText("Eintrag anlegen"));
     await waitFor(() => expect(sent).toHaveLength(1));
   }
 
