@@ -7,8 +7,12 @@ import fs from "fs";
 import path from "path";
 import { getStore, type EntryEntityRow } from "../core/store.ts";
 import { UnreadableDataFileError } from "../core/dataFile.ts";
+import {
+  isEventLength,
+  lastDayOf,
+} from "../../../shared/src/journal/eventLength.ts";
 import { isRepeatRule } from "../../../shared/src/journal/repeatRule.ts";
-import { readEntityFile, readJournalFile } from "./markdown.ts";
+import { readEntityFile, readJournalFile, type EntryMeta } from "./markdown.ts";
 
 /** True when `filePath` sits inside `root` (both resolved first). */
 function isInside(root: string, filePath: string): boolean {
@@ -117,6 +121,19 @@ export function indexEntityFile(filePath: string) {
   });
 }
 
+/** What only an event has (ADR-2027-01-01-rs6 rule 4). */
+function eventFields(date: string, meta: EntryMeta) {
+  if (meta.type !== "event")
+    return { duration: null, last_day: null, location: null };
+  const duration = isEventLength(meta.duration) ? meta.duration : null;
+  const lastDay = lastDayOf(date, meta.time ?? null, duration);
+  return {
+    duration,
+    last_day: lastDay === date ? null : lastDay,
+    location: meta.location ?? null,
+  };
+}
+
 export function indexJournalFile(filePath: string) {
   const store = getStore();
   const journal = readJournalFile(filePath);
@@ -154,6 +171,7 @@ export function indexJournalFile(filePath: string) {
       follow_up: meta.follow_up ?? null,
       repeat:
         meta.type === "task" && isRepeatRule(meta.repeat) ? meta.repeat : null,
+      ...eventFields(journal.date, meta),
       deleted: meta.deleted ? 1 : 0,
       created_at: ts,
       updated_at: ts,

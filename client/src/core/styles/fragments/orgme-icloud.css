@@ -1,0 +1,130 @@
+/* The calendars of iCloud: settings, sync, and dates (ADR-2027-01-01-rs6). */
+
+.icloud-form,
+.icloud-sync {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.icloud-sync p,
+.icloud-date p {
+  margin: 0;
+}
+
+.icloud-error {
+  color: var(--bad);
+}
+
+.icloud-calendars {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.icloud-calendar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+}
+
+.icloud-target {
+  max-width: 420px;
+}
+
+.icloud-sync-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.icloud-problems ul,
+.icloud-conflicts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.icloud-conflicts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.icloud-conflict {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  overflow-wrap: anywhere;
+}
+
+.icloud-conflict h3,
+.icloud-conflict h4,
+.icloud-versions dl,
+.icloud-versions dd {
+  margin: 0;
+}
+
+.icloud-versions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.icloud-version-title {
+  font-weight: 500;
+}
+
+.icloud-version-notes {
+  white-space: pre-wrap;
+}
+
+.icloud-date {
+  padding: 10px 12px;
+  border: 1px dashed var(--line);
+  border-radius: var(--r);
+  overflow-wrap: anywhere;
+}
+
+.icloud-date-time,
+.icloud-date-note {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.icloud-date-title {
+  font-weight: 500;
+}
+
+/* On the calendar the month keeps its height, so a long list scrolls. */
+@media (min-width: 701px) {
+  .cal-page .icloud-sync {
+    flex: none;
+    max-height: 50%;
+    overflow-y: auto;
+  }
+}
+
+@media (max-width: 700px) {
+  .icloud-versions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .icloud-calendar {
+    min-height: 40px;
+  }
+
+  .icloud-sync .ui-btn,
+  .icloud-form .ui-btn {
+    min-height: 40px;
+  }
+}

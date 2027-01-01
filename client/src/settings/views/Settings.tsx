@@ -4,6 +4,7 @@ import { Check } from "lucide-react";
 import { DesignView } from "../../core/components/DesignView.tsx";
 import { api, type AppSettings } from "../../core/lib/api.ts";
 import { useLanguage, useTexts } from "../../core/lib/language.ts";
+import { ICloudSettings } from "../../calendar/components/ICloudSettings.tsx";
 import { InvoiceSellerSettings } from "../../invoices/components/InvoiceSellerSettings.tsx";
 import { AssistantSettings } from "../components/AssistantSettings.tsx";
 import { GeneralSettings } from "../components/GeneralSettings.tsx";
@@ -61,6 +62,7 @@ function StoredSettings({ settings }: { settings: AppSettings }) {
         onSaveName={(meName) => save({ meName })}
       />
       <ReminderSettings />
+      <ICloudSettings />
       <AssistantSettings settings={settings} onChange={saveSwitch} />
       <InvoiceSellerSettings />
       <McpServers

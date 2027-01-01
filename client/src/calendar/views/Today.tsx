@@ -10,8 +10,11 @@ import {
   formatDate,
   todayStr,
 } from "../../../../shared/src/journal/journalDates.ts";
+import type { ICloudDate } from "../../../../shared/src/calendar/icloudTypes.ts";
+import { ICloudDateRow } from "../components/ICloudDateRow.tsx";
 import { DAY_TEXTS } from "../lib/dayTexts.ts";
 import { dueEntriesQuery, type DueEntries } from "../lib/dueToday.ts";
+import { useICloudDates } from "../lib/useICloudDates.ts";
 
 const REFRESH_MS = 15_000;
 const NOTHING_DUE: DueEntries = { overdue: [], dueToday: [], followUps: [] };
@@ -26,13 +29,30 @@ function EntryStack({ entries }: { entries: Entry[] }) {
   );
 }
 
-function TodaySection({ title, entries }: { title: string; entries: Entry[] }) {
-  if (entries.length === 0) return null;
+function TodaySection({
+  title,
+  entries,
+  dates = [],
+}: {
+  title: string;
+  entries: Entry[];
+  /** The dates of iCloud that OrgMe only shows. They stand before the entries. */
+  dates?: ICloudDate[];
+}) {
+  const count = entries.length + dates.length;
+  if (count === 0) return null;
   return (
     <section>
       <h2 className="ui-section-title">
-        {title} <span className="today-count">({entries.length})</span>
+        {title} <span className="today-count">({count})</span>
       </h2>
+      {dates.length > 0 && (
+        <div className="today-stack today-dates">
+          {dates.map((date, i) => (
+            <ICloudDateRow key={i} date={date} />
+          ))}
+        </div>
+      )}
       <EntryStack entries={entries} />
     </section>
   );
@@ -61,8 +81,10 @@ function CapturedToday({ entries }: { entries: Entry[] }) {
 function TodayEntries({
   captured,
   due,
+  dates,
   complete,
 }: {
+  dates: ICloudDate[];
   captured: Entry[];
   due: DueEntries;
   /** False when one of the reads failed. Then no text says "nothing". */
@@ -80,7 +102,8 @@ function TodayEntries({
   const shown = [...due.overdue, ...open, ...followUps];
   const shownIds = new Set(shown.map((e) => e.id));
   const alsoCaptured = captured.filter((e) => !shownIds.has(e.id));
-  const nothingDue = shown.length === 0 && events.length === 0;
+  const nothingDue =
+    shown.length === 0 && events.length === 0 && dates.length === 0;
 
   if (complete && nothingDue && captured.length === 0)
     return <EmptyState>{t("nothingToday")}</EmptyState>;
@@ -89,7 +112,7 @@ function TodayEntries({
       <TodaySection title={t("overdue")} entries={due.overdue} />
       <TodaySection title={t("dueToday")} entries={open} />
       <TodaySection title={t("followUps")} entries={followUps} />
-      <TodaySection title={t("events")} entries={events} />
+      <TodaySection title={t("events")} entries={events} dates={dates} />
       {complete && nothingDue && <EmptyState>{t("nothingDue")}</EmptyState>}
       {alsoCaptured.length > 0 && <CapturedToday entries={alsoCaptured} />}
     </>
@@ -110,6 +133,7 @@ function TodayPage() {
     refetchInterval: REFRESH_MS,
   });
 
+  const dates = useICloudDates(today, today);
   const complete = !!captured.data && !!due.data;
 
   function reload() {
@@ -132,6 +156,7 @@ function TodayPage() {
           <TodayEntries
             captured={captured.data ?? []}
             due={due.data ?? NOTHING_DUE}
+            dates={dates}
             complete={complete}
           />
         </>

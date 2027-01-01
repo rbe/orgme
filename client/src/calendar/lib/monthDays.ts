@@ -1,3 +1,4 @@
+import type { ICloudDate } from "../../../../shared/src/calendar/icloudTypes.ts";
 import type { CalendarEvent } from "../../core/lib/api.ts";
 
 /** Why an entry stands on a day. The calendar shows one mark for each kind. */
@@ -18,6 +19,14 @@ function markDate(entry: CalendarEvent, mark: DayMark): string | null {
   return entry.type === "event" ? entry.date : null;
 }
 
+/** The dates of iCloud that touch the day `date`. */
+export function datesOn(
+  date: string,
+  dates: readonly ICloudDate[],
+): ICloudDate[] {
+  return dates.filter((d) => d.date <= date && date <= d.lastDay);
+}
+
 /**
  * The entries and the marks of one day. The whole date counts, so an entry
  * that the month lists for its follow-up does not show on the day number of a
@@ -26,13 +35,22 @@ function markDate(entry: CalendarEvent, mark: DayMark): string | null {
 export function calendarDay(
   date: string,
   monthEntries: readonly CalendarEvent[],
+  dates: readonly ICloudDate[] = [],
 ): CalendarDay {
-  const isOn = (entry: CalendarEvent, mark: DayMark) =>
-    markDate(entry, mark)?.slice(0, 10) === date;
+  const isOn = (entry: CalendarEvent, mark: DayMark) => {
+    const first = markDate(entry, mark)?.slice(0, 10);
+    if (!first) return false;
+    const last = mark === "event" ? entry.last_day : null;
+    return first <= date && date <= (last ?? first);
+  };
   return {
     date,
     entries: monthEntries.filter((e) => DAY_MARKS.some((m) => isOn(e, m))),
-    marks: DAY_MARKS.filter((m) => monthEntries.some((e) => isOn(e, m))),
+    marks: DAY_MARKS.filter(
+      (m) =>
+        monthEntries.some((e) => isOn(e, m)) ||
+        (m === "event" && datesOn(date, dates).length > 0),
+    ),
   };
 }
 

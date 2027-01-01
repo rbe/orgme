@@ -60,6 +60,7 @@
     "ernaehrung": "github:rbe/ernaehrung#v1.7.0",
     "express": "^4.21.2",
     "gray-matter": "^4.0.3",
+    "ical.js": "2.2.1",
     "lexical": "^0.42.0",
     "lucide-react": "^1.7.0",
     "prismjs": "^1.30.0",
@@ -69,6 +70,7 @@
     "react-router-dom": "^7.18.4",
     "reelbox": "github:rbe/reelbox#v1.10.0",
     "remark-gfm": "^4.0.1",
+    "tsdav": "2.5.3",
     "undici": "^7.16.0",
     "uuid": "^14.0.2",
     "zod": "^4.6.7"

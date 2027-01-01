@@ -309,6 +309,10 @@ export const api = {
         content?: string;
         type?: EntryType;
         date?: string;
+        /** `HH:MM` */
+        time?: string;
+        /** The length of an event, as `90m` or `2d`; `""` clears it. */
+        duration?: string;
       },
     ) => req<Entry>("PUT", `/entries/${id}`, data),
 

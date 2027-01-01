@@ -11,6 +11,7 @@ import { RECEIVER_TEXTS } from "../../ai/lib/aiReceiver.ts";
 import { EDITOR_TEXTS } from "../../journal/lib/editorTexts.ts";
 import { SIGN_IN_TEXTS } from "../../access/signInTexts.ts";
 import { NOTE_TEXTS } from "../../journal/lib/noteTexts.ts";
+import { ICLOUD_TEXTS } from "../../calendar/lib/icloudTexts.ts";
 import { formatDate } from "../../../../shared/src/journal/journalDates.ts";
 import { translator } from "./language.ts";
 
@@ -29,6 +30,7 @@ describe("the texts of the views", () => {
     ["note editor", EDITOR_TEXTS],
     ["notes", NOTE_TEXTS],
     ["sign-in", SIGN_IN_TEXTS],
+    ["iCloud calendar", ICLOUD_TEXTS],
   ])("names the same values in German and English: %s", (_name, texts) => {
     const de: Record<string, string> = texts.de;
     const en: Record<string, string> = texts.en;

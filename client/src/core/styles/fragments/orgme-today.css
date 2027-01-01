@@ -13,6 +13,10 @@
   gap: 8px;
 }
 
+.today-dates {
+  margin-bottom: 8px;
+}
+
 .today-count {
   font-weight: 400;
   color: var(--muted);

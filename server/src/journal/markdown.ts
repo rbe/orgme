@@ -4,7 +4,7 @@
  * Journal files: data/journal/YYYY-MM-DD.md
  *
  * Journal entry heading format:
- *   ## HH:MM {id=<uuid> type=<note|task|event> [assignees=@a,@b] [deadline=YYYY-MM-DD] [follow_up=YYYY-MM-DD] [priority=high|medium|low] [complexity=high|medium|low] [repeat=1m] status=open|ongoing|finished}
+ *   ## HH:MM {id=<uuid> type=<note|task|event> [assignees=@a,@b] [deadline=YYYY-MM-DD] [follow_up=YYYY-MM-DD] [priority=high|medium|low] [complexity=high|medium|low] [repeat=1m] [duration=90m] [location=...] status=open|ongoing|finished}
  */
 
 import matter from "gray-matter";
@@ -35,6 +35,10 @@ export interface EntryMeta {
   complexity?: "high" | "medium" | "low";
   /** The repeat rule as the file holds it, also when it is no valid rule. */
   repeat?: string;
+  /** The length of an event as the file holds it, also when it is none. */
+  duration?: string;
+  /** The place of an event. It comes from iCloud, so it can hold any sign. */
+  location?: string;
   status?: "open" | "ongoing" | "finished";
   deleted?: boolean;
 }
@@ -260,6 +264,8 @@ export function readJournalFile(filePath: string): ParsedJournal {
         priority: attrs.priority as EntryMeta["priority"],
         complexity: attrs.complexity as EntryMeta["complexity"],
         repeat: attrs.repeat,
+        duration: attrs.duration,
+        location: attrs.location && decodeAttr(attrs.location),
         status: (attrs.status as EntryMeta["status"]) ?? "open",
         deleted: attrs.deleted === "1",
       },
@@ -282,6 +288,26 @@ function attr(key: string, value: string): string {
   return /\s/.test(value)
     ? `${key}="${value.replace(/"/g, "'")}"`
     : `${key}=${value}`;
+}
+
+/**
+ * A text from outside in an entry heading. A `}` ends the heading, a line
+ * break ends the line, and a `"` ends the value, so each of them stands as
+ * `%` and its number, as in a web address.
+ */
+function encodeAttr(value: string): string {
+  return value.replace(/[%{}"\p{Cc}\u2028\u2029]/gu, (sign) =>
+    encodeURIComponent(sign),
+  );
+}
+
+/** A hand-written `%` that is no code stays as it is. */
+function decodeAttr(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
 }
 
 /** Write (or overwrite) a journal file from structured data */
@@ -309,6 +335,9 @@ export function writeJournalFile(filePath: string, journal: ParsedJournal) {
     if (meta.priority) attrParts.push(`priority=${meta.priority}`);
     if (meta.complexity) attrParts.push(`complexity=${meta.complexity}`);
     if (meta.repeat) attrParts.push(attr("repeat", meta.repeat));
+    if (meta.duration) attrParts.push(attr("duration", meta.duration));
+    if (meta.location)
+      attrParts.push(attr("location", encodeAttr(meta.location)));
     attrParts.push(`status=${meta.status ?? "open"}`);
     if (meta.deleted) attrParts.push(`deleted=1`);
 

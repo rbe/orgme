@@ -32,6 +32,12 @@ import {
 import { NoteAgentChat } from "../../ai/components/NoteAgentChat.tsx";
 import { NoteEditor, type NoteEditorHandle } from "./NoteEditor/index.tsx";
 import { RepeatSelect } from "./RepeatSelect.tsx";
+import {
+  EventEditFields,
+  EventMeta,
+  eventChanges,
+  eventDraftOf,
+} from "./EventFields.tsx";
 import { MarkdownDisplay } from "./NoteEditor/MarkdownDisplay.tsx";
 import { useLanguage, useTexts } from "../../core/lib/language.ts";
 import { ENTRY_CARD_TEXTS } from "../lib/entryCardTexts.ts";
@@ -104,6 +110,7 @@ export function EntryCard({
   const [editing, setEditing] = useState(false);
   const [editContent, setEditContent] = useState(entry.content);
   const [editDate, setEditDate] = useState(entry.date);
+  const [eventDraft, setEventDraft] = useState(() => eventDraftOf(entry));
   const [editingField, setEditingField] = useState<
     "deadline" | "follow_up" | null
   >(null);
@@ -120,6 +127,7 @@ export function EntryCard({
   function openEdit() {
     setEditContent(entry.content);
     setEditDate(entry.date);
+    setEventDraft(eventDraftOf(entry));
     setEditing(true);
   }
   function cancelEdit() {
@@ -155,10 +163,12 @@ export function EntryCard({
   });
 
   const previewType = useMemo(() => {
+    // Only the type button ends an event (ADR-2027-01-01-rs6 rule 3).
+    if (entry.type === "event") return "event";
     const detected = detectType(editContent);
     // The server keeps a repeating task a task without a marker in its text.
     return detected === "note" && entry.repeat ? "task" : detected;
-  }, [editContent, entry.repeat]);
+  }, [editContent, entry.repeat, entry.type]);
   const typeWillChange = editing && previewType !== entry.type;
   const isFinished = entry.status === "finished";
   const isOverdue =
@@ -257,6 +267,8 @@ export function EntryCard({
                     content: markdown,
                   };
                   if (editDate !== entry.date) payload.date = editDate;
+                  if (entry.type === "event")
+                    Object.assign(payload, eventChanges(entry, eventDraft));
                   updateMutation.mutate(payload);
                   setEditContent(markdown);
                 }}
@@ -290,6 +302,13 @@ export function EntryCard({
                     onChange={(e) => setEditDate(e.target.value)}
                     className="ec-date-inp"
                   />
+                  {entry.type === "event" && (
+                    <EventEditFields
+                      entry={entry}
+                      draft={eventDraft}
+                      onChange={setEventDraft}
+                    />
+                  )}
                   <button
                     type="button"
                     onClick={() => {
@@ -371,9 +390,7 @@ export function EntryCard({
                 {formatDate(entry.date, language)}
               </span>
             )}
-            {entry.type === "event" && entry.time && (
-              <span className="ec-meta-time">{entry.time}</span>
-            )}
+            {entry.type === "event" && <EventMeta entry={entry} />}
 
             {assignees.map((e) => (
               <EntityBadge key={e.id + "a"} entity={e} prefix="@" />

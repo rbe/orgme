@@ -28,7 +28,7 @@ Journal, entity, and settings types live in `shared/src/journal/journalTypes.ts`
 
 **Decisions:** [ADR-0006](../../../docs/adr/ADR-0006.md), [ADR-0007](../../../docs/adr/ADR-0007.md). **Automated check:** the drift test `test/skill-code-drift.test.mjs` requires every `app.use('…')` mount below to appear as a substring in this file.
 
-OrgMe: `/api/settings`, `/api/entities`, `/api/entries`, `/api/search`, `/api/calendar`, `/api/ai` (mounted twice for completion vs agent — same prefix).
+OrgMe: `/api/settings`, `/api/entities`, `/api/entries`, `/api/search`, `/api/calendar/icloud`, `/api/calendar`, `/api/ai` (mounted twice for completion vs agent — same prefix).
 
 MCP server: `/mcp` (not under `/api`; see below).
 
@@ -63,7 +63,23 @@ Every other route of `/api` answers `401` `{ error }` without the cookie of the 
 - `GET /api/entries` → `Entry[]`, newest first. Query: `date`, `deadline`, `dueUntil`, `followUpUntil`, `entityId`, `type`, `status`, `priority`, `complexity`, `deleted=1`, `limit`, `offset`, `finishedLimit`. Without a limit, the answer has every entry. `finishedLimit` keeps only the newest finished tasks and every open one, before `limit` and `offset`. `400` when one of the three is no whole number of 0 or more.
   `dueUntil` keeps what is not finished and due on that day or before. `followUpUntil` does the same for the follow-up. `400` when one of them is no date.
 - `repeat` on `POST /api/entries` and `PUT /api/entries/:id`: the repeat rule of a task, as `1m` or `2w` (ADR-2027-01-01-6ey). `""` ends it. `400` for another form and for a `type` of note or event. A `POST` with `classify: true` and no `type` is a task, or what the AI says; then a note or an event is saved without `repeat`. An answer can hold `1m@31`, which names the wanted day of the month. The newest task of a repetition holds the rule. OrgMe adds the next task on its date, and a past deadline adds the missed ones with the write.
+- `duration` on `POST` and `PUT /api/entries`: the length of an event, as `90m` or `2d` for whole days (ADR-2027-01-01-rs6). `""` clears it on `PUT`. `400` for another form and for a note or a task. `PUT` also takes `time` (`HH:MM`). `Entry` also has `last_day` and `location`, which no route takes.
 - `GET /api/entities/:id` → `CountedEntity`: the `Entity` with `counts` (`entries`, `openTasks`, `finishedTasks`), without the deleted entries. `404` when it is unknown.
+
+---
+
+## `/api/calendar/icloud` (mounted at `/api/calendar/icloud`, before `/api/calendar`)
+
+The sync with iCloud ([ADR-2027-01-01-rs6](../../../docs/adr/ADR-2027-01-01-rs6.md)). Only `PUT /login` and `POST /sync` call iCloud, and only a button of the owner calls them. Each route but `/dates` answers `ICloudStatus`. `400` for a wrong body, `409` while another change or sync runs and when no login is stored, `502` when iCloud refuses or does not answer.
+
+| Method | Path                                   | Body or query                                               |
+| ------ | -------------------------------------- | ----------------------------------------------------------- |
+| GET    | `/api/calendar/icloud`                 |                                                             |
+| PUT    | `/api/calendar/icloud/login`           | `{appleId, password, zone}`; no route answers the password  |
+| DELETE | `/api/calendar/icloud/login`           |                                                             |
+| PUT    | `/api/calendar/icloud/calendars`       | `{selected, target}`; `target` is one of `selected` or null |
+| POST   | `/api/calendar/icloud/sync`            | `{choices?: ICloudChoice[]}`                                |
+| GET    | `/api/calendar/icloud/dates?from=&to=` | answers `ICloudDate[]`, the dates that OrgMe only shows     |
 
 ---
 
