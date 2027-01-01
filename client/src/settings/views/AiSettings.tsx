@@ -6,6 +6,10 @@ import { Btn, Card } from "@rbe/orgme-ui";
 import type { AiState } from "../../../../shared/src/ai/aiTypes.ts";
 import { noAiText } from "../../ai/lib/aiReceiver.ts";
 import { AI_STATE_QUERY_KEY, useAiState } from "../../ai/lib/useAiState.ts";
+import {
+  AI_TOOLS_QUERY_KEY,
+  useAssistantTools,
+} from "../../ai/lib/useAssistantTools.ts";
 import { useStaysTrue } from "../../ai/lib/useStaysTrue.ts";
 import { DesignView } from "../../core/components/DesignView.tsx";
 import { useLanguage, useTexts } from "../../core/lib/language.ts";
@@ -54,10 +58,14 @@ export function AiSettings() {
   const t = useTexts(SETTINGS_TEXTS);
   const language = useLanguage();
   const { data: ai, refetch, isError } = useAiState(STATE_EVERY_MS);
+  useAssistantTools(ai?.state === "ready", STATE_EVERY_MS);
   const qc = useQueryClient();
-  // The owner may have changed the AI here: the other views read it again.
+  // The owner may have changed the AI and its tools here: the other views read them again.
   useEffect(
-    () => () => void qc.invalidateQueries({ queryKey: AI_STATE_QUERY_KEY }),
+    () => () => {
+      void qc.invalidateQueries({ queryKey: AI_STATE_QUERY_KEY });
+      void qc.invalidateQueries({ queryKey: AI_TOOLS_QUERY_KEY });
+    },
     [qc],
   );
   const notStarted = ai?.state === "not-started";

@@ -23,7 +23,7 @@ import { AI_STATE_QUERY_KEY } from "../lib/useAiState.ts";
 import { useAssistantPanel } from "../lib/useAssistantPanel.ts";
 
 // The global assistant panel (ADR-0007, slice 2): it names the receiver and
-// the enabled MCP servers before the first question, shows no input without an
+// the tools of the AI service before the first question, shows no input without an
 // AI, closes with „Schließen“ or Escape and returns focus to the
 // button that opened it.
 
@@ -34,7 +34,6 @@ const SETTINGS: AppSettings = {
   aiThinking: false,
   aiCaptureClassify: false,
   aiSubsystemTools: {},
-  mcpServers: [],
 };
 
 function json(body: unknown) {
@@ -72,12 +71,14 @@ function renderApp(
   settings: AppSettings,
   ai: AiState = LOCAL_AI,
   subsystems: ReturnType<typeof subsystem>[] | null = [],
+  sources: string[] | null = [],
 ) {
   const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
     if (url === "/api/settings") return json(settings);
     if (url === "/api/ai/status") return json(ai);
     if (url === "/api/subsystems" && subsystems) return json({ subsystems });
+    if (url === "/api/ai/tools") return json({ sources });
     if (url.startsWith("/api/ai/agent/thread/")) return json({ exists: false });
     throw new Error(`unexpected ${url}`);
   });
@@ -194,33 +195,51 @@ describe("AssistantPanel", () => {
     ).toBeTruthy();
   });
 
-  it("adds the MCP line only for enabled servers", async () => {
-    renderApp({
-      ...SETTINGS,
-      mcpServers: [
-        { name: "Mail", transport: "http", url: "http://x", enabled: true },
-        { name: "Aus", transport: "http", url: "http://y", enabled: false },
-        { name: "Wetter", transport: "http", url: "http://z", enabled: true },
-      ],
-    });
+  const toolsLine = /^Weitere Werkzeuge, denen der Assistent/;
+
+  it("names each tool of the AI service that is on, and says that it asks first", async () => {
+    renderApp(SETTINGS, LOCAL_AI, [], ["web", "brave", "memory", "wetter"]);
     await openPanel();
+    expect((await screen.findByText(toolsLine)).textContent).toBe(
+      "Weitere Werkzeuge, denen der Assistent diese Daten geben kann: Webseite lesen, Brave Search, Gedächtnis und wetter. Bevor etwas ins Internet oder an einen MCP-Server geht, fragt er.",
+    );
+  });
+
+  it("does not speak of a question when only the memory is on", async () => {
+    renderApp(SETTINGS, LOCAL_AI, [], ["memory"]);
+    await openPanel();
+    expect((await screen.findByText(toolsLine)).textContent).toMatch(
+      /Gedächtnis\.$/,
+    );
+  });
+
+  it("has no such line when no tool is on", async () => {
+    renderApp(SETTINGS);
+    await openPanel();
+    await screen.findByRole("textbox", { name: "Nachricht" });
+    expect(screen.queryByText(toolsLine)).toBeNull();
+  });
+
+  it("stays open when Escape closes a dialog of its chat", async () => {
+    renderApp(SETTINGS);
+    await openPanel();
+    const box = await screen.findByRole("textbox", { name: "Nachricht" });
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", "dialog");
+    box.parentElement!.append(dialog);
+    fireEvent.keyDown(dialog, { key: "Escape" });
     expect(
-      await screen.findByText(
-        "Der Assistent kann diese Daten an deine MCP-Server weitergeben: Mail, Wetter.",
-      ),
+      screen.getByRole("complementary", { name: "Assistent" }),
     ).toBeTruthy();
   });
 
-  it("has no MCP line when no server is enabled", async () => {
-    renderApp({
-      ...SETTINGS,
-      mcpServers: [
-        { name: "Aus", transport: "http", url: "http://y", enabled: false },
-      ],
-    });
+  it("says so when the list of the tools does not load, and the chat works", async () => {
+    renderApp(SETTINGS, LOCAL_AI, [], null);
     await openPanel();
-    await screen.findByText(/^Fragen gehen mit Daten aus/);
-    expect(screen.queryByText(/MCP-Server weitergeben/)).toBeNull();
+    expect(
+      await screen.findByText(/^Die Liste der weiteren Werkzeuge/),
+    ).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: "Nachricht" })).toBeTruthy();
   });
 
   it("names a host outside this machine as such", async () => {

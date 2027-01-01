@@ -24,7 +24,6 @@ const BASE: AppSettings = {
   aiThinking: false,
   aiCaptureClassify: false,
   aiSubsystemTools: {},
-  mcpServers: [],
 };
 
 function json(body: unknown) {

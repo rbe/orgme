@@ -11,7 +11,7 @@ import type { SubsystemList } from "../../core/lib/api.ts";
 // shows in the bar, and its pages call the API only through the forwarding
 // route of the OrgMe server.
 
-const SETTINGS = { meName: "Ich", meId: "me", mcpServers: [] };
+const SETTINGS = { meName: "Ich", meId: "me" };
 const API = "/api/subsystems/finance/api";
 const START_HINT = "Im Repository rbe/finance mit „make run“ starten.";
 const CATEGORIES = [

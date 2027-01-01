@@ -1,5 +1,4 @@
 import { getStore } from "../core/store.ts";
-import type { MCPServerConfig } from "../../../shared/src/kernel/types.ts";
 
 export interface AppSettings {
   dataDir: string;
@@ -11,7 +10,6 @@ export interface AppSettings {
   aiCaptureClassify: boolean;
   /** For each subsystem name: the assistant and `/mcp` get its tools (W-39; default off). */
   aiSubsystemTools: Record<string, boolean>;
-  mcpServers: MCPServerConfig[];
 }
 
 const DEFAULTS: Omit<AppSettings, "dataDir"> = {
@@ -20,7 +18,6 @@ const DEFAULTS: Omit<AppSettings, "dataDir"> = {
   aiThinking: false,
   aiCaptureClassify: false,
   aiSubsystemTools: {},
-  mcpServers: [],
 };
 
 /** The switches of the stored JSON: only `true` values of names count; anything else is off. */
@@ -42,15 +39,6 @@ export function subsystemToolSwitches(
 
 export function getSettings(): AppSettings {
   const store = getStore();
-  const rawMCP = store.getSetting("mcpServers");
-  let mcpServers: MCPServerConfig[] = [];
-  if (rawMCP) {
-    try {
-      mcpServers = JSON.parse(rawMCP);
-    } catch {
-      /* ignore malformed */
-    }
-  }
   return {
     dataDir: store.getRootDir(),
     meName: store.getSetting("meName") ?? DEFAULTS.meName,
@@ -60,7 +48,6 @@ export function getSettings(): AppSettings {
     aiSubsystemTools: subsystemToolSwitches(
       store.getSetting("aiSubsystemTools"),
     ),
-    mcpServers,
   };
 }
 

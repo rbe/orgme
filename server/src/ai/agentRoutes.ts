@@ -3,7 +3,8 @@ import path from "path";
 import { getSettings } from "../settings/settings.ts";
 import { AI_FAILURE_TEXT } from "./aiFailureText.ts";
 import { stopOnDisconnect } from "./stopOnDisconnect.ts";
-import { agentConnection, aiState } from "./aiService.ts";
+import { agentConnection, aiState, toolsOfAiService } from "./aiService.ts";
+import { createAiServiceTools } from "./aiServiceTools.ts";
 import { aiFailureAnswer } from "./complete.ts";
 import { buildReactAgent } from "../../../lib/ai-agent-client/graphs/react-agent.ts";
 import {
@@ -12,73 +13,18 @@ import {
 } from "../../../lib/ai-agent-client/streaming.ts";
 import { enabledSubsystemTools } from "../subsystems/subsystemTools.ts";
 import { createSubsystemAiTools } from "./subsystemAiTools.ts";
-import { takePendingAction } from "./pendingActions.ts";
-import { createMCPClient } from "../../../lib/ai-agent-client/mcp.ts";
+import { cancelPendingAction, takePendingAction } from "./pendingActions.ts";
 import { createAssistantTools } from "./assistantTools.ts";
 import { enabledInvoiceTools } from "../invoices/aiTools.ts";
 import { buildAssistantSystemPrompt } from "./assistantPrompt.ts";
 import { isGraphRecursionError } from "../../../lib/ai-agent-client/graphRecursion.ts";
-import { getNodeRuntime } from "../core/nodeRuntime.ts";
 import { createCheckpointer } from "../../../lib/ai-agent-client/checkpointer.ts";
 import { threadTranscript } from "./threadTranscript.ts";
 import { stoppedToolAnswers } from "./stoppedToolCalls.ts";
 import type { BaseMessage } from "@langchain/core/messages";
-import type {
-  AIMessage,
-  MCPServerConfig,
-} from "../../../lib/ai-agent-client/index.ts";
-import type { MCPNodeRuntime } from "../../../lib/ai-agent-client/mcp.ts";
+import type { AIMessage } from "../../../lib/ai-agent-client/index.ts";
 
 export const agentRouter = Router();
-
-// ── MCP connection cache ───────────────────────────────────────────────────────
-// Keep MCP server connections alive across requests so we don't re-spawn npx
-// on every message. Reconnect only when the enabled server list changes.
-
-interface MCPCache {
-  tools: Awaited<ReturnType<typeof createMCPClient>>["tools"];
-  cleanup: () => Promise<void>;
-  /** JSON snapshot of the server list used to detect changes */
-  key: string;
-}
-
-let mcpCache: MCPCache | null = null;
-
-async function getMCPTools(
-  servers: MCPServerConfig[],
-  nodeRuntime: MCPNodeRuntime,
-): Promise<{
-  tools: MCPCache["tools"];
-  cleanup: null; // caller doesn't need to clean up — cache owns lifetime
-}> {
-  const key = JSON.stringify(servers);
-
-  if (mcpCache && mcpCache.key === key) {
-    return { tools: mcpCache.tools, cleanup: null };
-  }
-
-  // Config changed (or first call) — tear down old connections and reconnect
-  if (mcpCache) {
-    await mcpCache.cleanup().catch(() => {});
-    mcpCache = null;
-  }
-
-  if (servers.length === 0) {
-    return { tools: [], cleanup: null };
-  }
-
-  const { tools, cleanup } = await createMCPClient(servers, nodeRuntime);
-  mcpCache = { tools, cleanup, key };
-  return { tools, cleanup: null };
-}
-
-/** Call this on graceful shutdown so MCP processes don't linger. */
-export async function closeMCPCache() {
-  if (mcpCache) {
-    await mcpCache.cleanup().catch(() => {});
-    mcpCache = null;
-  }
-}
 
 // ── Thread checkpoint endpoints ───────────────────────────────────────────────
 
@@ -139,7 +85,8 @@ export const ACTION_GONE =
 // POST /api/ai/actions/:id/confirm — the owner's „Ausführen“ in the dialog of
 // a tool that reaches the internet (ADR-0025 decision 12, W-39). Runs the
 // stored call once and answers `{ ok, text }`; `ok` is false when the
-// subsystem answered 400 or more. An unknown id answers 404.
+// subsystem answered 400 or more. A tool of the AI service starts inside the
+// waiting answer, so its `text` is empty. An unknown id answers 404.
 agentRouter.post("/actions/:id/confirm", async (req, res) => {
   const run = takePendingAction(req.params.id);
   if (!run) return res.status(404).json({ error: ACTION_GONE });
@@ -149,7 +96,7 @@ agentRouter.post("/actions/:id/confirm", async (req, res) => {
 
 // POST /api/ai/actions/:id/cancel — „Abbrechen“: drops the stored call; nothing is sent.
 agentRouter.post("/actions/:id/cancel", (req, res) => {
-  takePendingAction(req.params.id);
+  cancelPendingAction(req.params.id);
   return res.status(204).end();
 });
 
@@ -167,7 +114,7 @@ export const AGENT_TOOLSET_REMOVED =
 // `messages` is the new turn only: the thread's checkpoint holds the
 // conversation and appends what arrives, so a client that sends its whole
 // transcript stores every earlier turn again (ORGME-AGENT-HISTORY).
-// Every turn gets the assistant's tools and the enabled MCP tools. `systemPrompt`
+// Every turn gets the assistant's tools, those of the subsystems, and those of the AI service. `systemPrompt`
 // is the client's context (the note being edited); the server's base prompt
 // comes first. A body with `toolset` is refused (ADR-0007 decision 8).
 // Response: SSE stream of AgentStreamEvent
@@ -184,7 +131,7 @@ agentRouter.post("/agent", async (req, res) => {
     });
   }
 
-  // Before settings, MCP and the AI: a refused turn reaches none of them.
+  // Before the settings and the AI: a refused turn reaches none of them.
   if (Object.hasOwn(req.body as object, "toolset"))
     return res.status(400).json({ error: AGENT_TOOLSET_REMOVED });
   const threadId =
@@ -206,10 +153,10 @@ agentRouter.post("/agent", async (req, res) => {
   }
 
   try {
-    const items = await enabledSubsystemTools(
-      settings.dataDir,
-      settings.aiSubsystemTools,
-    );
+    const [items, aiTools] = await Promise.all([
+      enabledSubsystemTools(settings.dataDir, settings.aiSubsystemTools),
+      toolsOfAiService(),
+    ]);
     const subsystemTools = createSubsystemAiTools(settings.dataDir, items, {
       onConfirm: (action) => writeSSEEvent(res, { type: "confirm", action }),
     });
@@ -217,12 +164,12 @@ agentRouter.post("/agent", async (req, res) => {
       ...createAssistantTools(),
       ...enabledInvoiceTools(settings.dataDir, items),
       ...subsystemTools,
-      ...(
-        await getMCPTools(
-          settings.mcpServers.filter((s) => s.enabled),
-          getNodeRuntime(settings.dataDir),
-        )
-      ).tools,
+      ...createAiServiceTools(aiTools ?? [], {
+        onConfirm: (action) => writeSSEEvent(res, { type: "confirm", action }),
+        onExpired: (action) =>
+          writeSSEEvent(res, { type: "confirm_expired", action }),
+        signal: abort.signal,
+      }),
     ];
 
     const { agent, recursionLimit } = await buildReactAgent({
@@ -231,7 +178,6 @@ agentRouter.post("/agent", async (req, res) => {
       checkpointPath: checkpointPath(),
       maxIterations: AGENT_MAX_ITERATIONS,
       additionalTools: tools,
-      // mcpServers omitted — we manage connections ourselves via getMCPTools()
     });
 
     // A stop can leave the last answer's tool calls without results; a
@@ -275,7 +221,7 @@ agentRouter.post("/agent", async (req, res) => {
       abort,
     );
   } catch (err: unknown) {
-    // Before the stream starts, the failure may come from an MCP server or the
+    // Before the stream starts, the failure may come from the
     // checkpointer rather than the provider, so it is not classified. Its text
     // can still carry a base URL or a key fragment — logged, never returned
     // (`/r-privacy`, ADR-0004).

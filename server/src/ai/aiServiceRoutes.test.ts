@@ -57,6 +57,9 @@ describe("/api/ai/service", () => {
     ["PUT", "/settings", { local: null }],
     ["POST", "/settings/models", { place: "local" }],
     ["POST", "/settings/test", { place: "local" }],
+    ["GET", "/settings/tools", undefined],
+    ["PUT", "/settings/tools", { servers: [] }],
+    ["POST", "/settings/tools/load", { id: "s1" }],
   ])("sends %s %s with the token of OrgMe", async (method, path, body) => {
     const answer = await send(path, method, body);
 
@@ -73,6 +76,8 @@ describe("/api/ai/service", () => {
     "/settings/../v1/chat/completions",
     "/settings/%2e%2e/v1/chat/completions",
     "/settings/other",
+    "/tools",
+    "/tools/web_fetch",
   ])("does not let the browser reach %s", async (path) => {
     const answer = await send(path, "POST", { messages: [] });
 

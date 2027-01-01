@@ -15,8 +15,8 @@ import {
  * `localRequestGuard` (ORGME-DNS-REBIND, ADR-0004 decision 9).
  *
  * Before it, two requests carrying `Host: rebind.attacker.example` — the shape
- * a DNS-rebinding page sends — could store an MCP "server" command through
- * `POST /api/settings` and start it through `POST /api/ai/agent`; the server
+ * a DNS-rebinding page sends — could change a setting through
+ * `POST /api/settings` and start the assistant through `POST /api/ai/agent`; the server
  * checked neither `Host` nor `Origin`.
  *
  * Requests go through `node:http` rather than `fetch` so the test controls the

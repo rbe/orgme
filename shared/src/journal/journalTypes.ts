@@ -55,17 +55,6 @@ export interface Entry {
   entities: (Entity & { role: "mention" | "assignee" })[];
 }
 
-export interface MCPServerConfig {
-  name: string;
-  transport: "stdio" | "sse" | "http";
-  command?: string;
-  args?: string[];
-  url?: string;
-  env?: Record<string, string>;
-  enabled: boolean;
-  presetId?: string;
-}
-
 export interface AppSettings {
   /** Resolved server data root; from `ORGME_DATADIR`, `--data-dir`, or default `~/Documents/OrgMe`. Not user-writable. */
   dataDir: string;
@@ -77,7 +66,6 @@ export interface AppSettings {
   aiCaptureClassify: boolean;
   /** Per subsystem name: the assistant and `/mcp` get its tools (W-39). Only `true` entries come back. */
   aiSubsystemTools: Record<string, boolean>;
-  mcpServers: MCPServerConfig[];
 }
 
 export interface CalendarEvent extends Omit<Entry, "entities"> {

@@ -62,6 +62,9 @@ aiServiceRouter.get("/settings", forwardSettings);
 aiServiceRouter.put("/settings", readBody, forwardSettings);
 aiServiceRouter.post("/settings/models", readBody, forwardSettings);
 aiServiceRouter.post("/settings/test", readBody, forwardSettings);
+aiServiceRouter.get("/settings/tools", forwardSettings);
+aiServiceRouter.put("/settings/tools", readBody, forwardSettings);
+aiServiceRouter.post("/settings/tools/load", readBody, forwardSettings);
 aiServiceRouter.use((_req, res) => {
   res.status(404).json({ error: "Diese Adresse gibt es nicht" });
 });

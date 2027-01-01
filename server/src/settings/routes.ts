@@ -2,7 +2,6 @@ import { Router } from "express";
 import { getStore } from "../core/store.ts";
 import { getSettings, setSetting } from "./settings.ts";
 import { isSubsystemName } from "../subsystems/subsystemList.ts";
-import type { MCPServerConfig } from "../../../shared/src/kernel/types.ts";
 import { rebuildIndex } from "../journal/indexer.ts";
 import { updateEntityFile, writeEntityFile } from "../journal/markdown.ts";
 import { v4 as uuidv4 } from "uuid";
@@ -37,13 +36,6 @@ function clientSafeSettings() {
     aiThinking: s.aiThinking,
     aiCaptureClassify: s.aiCaptureClassify,
     aiSubsystemTools: s.aiSubsystemTools,
-    // env values (MCP API keys) masked — keys preserved so UI can show which are set
-    mcpServers: s.mcpServers.map((srv) => ({
-      ...srv,
-      env: srv.env
-        ? Object.fromEntries(Object.keys(srv.env).map((k) => [k, "****"]))
-        : undefined,
-    })),
   };
 }
 
@@ -52,19 +44,13 @@ settingsRouter.get("/", (_req, res) => {
 });
 
 settingsRouter.post("/", (req, res) => {
-  const {
-    meName,
-    aiThinking,
-    aiCaptureClassify,
-    aiSubsystemTools,
-    mcpServers,
-  } = req.body as {
-    meName?: string;
-    aiThinking?: boolean;
-    aiCaptureClassify?: boolean;
-    aiSubsystemTools?: unknown;
-    mcpServers?: unknown[];
-  };
+  const { meName, aiThinking, aiCaptureClassify, aiSubsystemTools } =
+    req.body as {
+      meName?: string;
+      aiThinking?: boolean;
+      aiCaptureClassify?: boolean;
+      aiSubsystemTools?: unknown;
+    };
   if (aiSubsystemTools !== undefined) {
     const problem = subsystemToolSwitchProblem(aiSubsystemTools);
     if (problem) return res.status(400).json({ error: problem });
@@ -105,26 +91,6 @@ settingsRouter.post("/", (req, res) => {
     setSetting("aiCaptureClassify", String(aiCaptureClassify === true));
   if (aiSubsystemTools !== undefined)
     setSetting("aiSubsystemTools", JSON.stringify(aiSubsystemTools));
-  if (mcpServers !== undefined) {
-    // Merge incoming mcpServers with existing ones, preserving real env values
-    // when the client sends back masked "****" placeholders.
-    const existing = getSettings().mcpServers;
-    const merged = (mcpServers as MCPServerConfig[]).map((incoming) => {
-      const prev = existing.find(
-        (e) =>
-          e.name === incoming.name ||
-          (e.presetId && e.presetId === incoming.presetId),
-      );
-      if (!prev?.env || !incoming.env) return incoming;
-      // Keep existing secret if the incoming value is masked or blank
-      const env = { ...prev.env };
-      for (const [k, v] of Object.entries(incoming.env)) {
-        if (v && v !== "****") env[k] = v;
-      }
-      return { ...incoming, env };
-    });
-    setSetting("mcpServers", JSON.stringify(merged));
-  }
 
   getStore().save();
   res.json(clientSafeSettings());

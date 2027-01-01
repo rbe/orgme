@@ -5,7 +5,7 @@ import { api } from "../../core/lib/api.ts";
 import { useLanguage, useTexts } from "../../core/lib/language.ts";
 import { AgentChat } from "./AgentChat.tsx";
 import {
-  assistantMcpLine,
+  assistantToolsLine,
   assistantOffLine,
   assistantReceiverLine,
   noAiText,
@@ -15,6 +15,7 @@ import { useAiState } from "../lib/useAiState.ts";
 import { useStaysTrue } from "../lib/useStaysTrue.ts";
 import { useAssistantPanel } from "../lib/useAssistantPanel.ts";
 import { useAssistantSubsystems } from "../lib/useAssistantSubsystems.ts";
+import { useAssistantTools } from "../lib/useAssistantTools.ts";
 
 /** The stored conversation of the global assistant (ADR-0007). */
 export const ASSISTANT_THREAD_ID = "assistant";
@@ -42,8 +43,8 @@ function PanelChat({
 
 /**
  * The side panel of the one assistant, available in every view. Before the
- * first question it names who receives the data and which MCP servers the
- * assistant may pass it to. Without an AI it says why and shows no input: the
+ * first question it names who receives the data and which tools of the AI
+ * service the assistant may pass it to. Without an AI it says why and shows no input: the
  * app is fully usable without AI.
  */
 export function AssistantPanel() {
@@ -58,6 +59,8 @@ export function AssistantPanel() {
   });
   const { data: ai } = useAiState();
   const subsystems = useAssistantSubsystems();
+  const ready = ai?.state === "ready";
+  const tools = useAssistantTools(open && ready);
 
   useEffect(() => {
     if (open) panel.current?.focus();
@@ -65,14 +68,13 @@ export function AssistantPanel() {
 
   if (!open) return null;
 
-  const ready = ai?.state === "ready";
-  const mcpLine = settings
-    ? assistantMcpLine(settings.mcpServers, language)
-    : null;
+  const toolsLine = tools && assistantToolsLine(tools, language);
   const offLine = subsystems && assistantOffLine(subsystems.off, language);
 
   function handleKey(e: KeyboardEvent<HTMLElement>) {
-    if (e.key === "Escape") {
+    // In a dialog, Escape answers the dialog. The panel stays open.
+    const inDialog = (e.target as Element).closest('[role="dialog"]');
+    if (e.key === "Escape" && !inDialog) {
       e.stopPropagation();
       closePanel();
     }
@@ -104,10 +106,10 @@ export function AssistantPanel() {
           <p>{assistantReceiverLine(ai, subsystems.on, language)}</p>
         )}
         {ready && offLine && <p>{offLine}</p>}
-        {ready && mcpLine && <p>{mcpLine}</p>}
+        {ready && toolsLine && <p>{toolsLine}</p>}
       </div>
       <PanelChat
-        ready={ready && subsystems !== null}
+        ready={ready && subsystems !== null && tools !== null}
         subsystems={subsystems?.on ?? []}
       />
     </aside>
