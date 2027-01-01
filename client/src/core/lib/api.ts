@@ -44,7 +44,6 @@ export type {
   Entry,
   AppSettings,
   CalendarEvent,
-  MCPServerConfig,
   SubsystemList,
   SubsystemSearchHit,
   SubsystemSearchResult,
@@ -86,6 +85,8 @@ export interface ConfirmAction {
   /** The id for `POST /api/ai/actions/:id/confirm` and `.../cancel`. */
   id: string;
   subsystem: string;
+  /** The answer waits for the dialog and goes on with the result of the tool. */
+  inAnswer?: boolean;
   /** The name of the tool in the assistant, such as `reelbox_download`. */
   tool: string;
   description: string;
@@ -101,6 +102,7 @@ export interface AgentStreamEvent {
     | "tool_start"
     | "tool_end"
     | "confirm"
+    | "confirm_expired"
     | "done"
     | "error";
   action?: ConfirmAction;
@@ -347,6 +349,8 @@ export const api = {
   ai: {
     /** Whether OrgMe has an AI, and who receives what goes to it. */
     status: () => req<AiState>("GET", "/ai/status"),
+    /** Where the other tools of the assistant come from. Null: the list did not load. */
+    tools: () => req<{ sources: string[] | null }>("GET", "/ai/tools"),
     /** The settings of the AI service, through the OrgMe server (ADR-0007 decision 9). */
     serviceSettings: () =>
       req<AiServiceSettings>("GET", "/ai/service/settings"),

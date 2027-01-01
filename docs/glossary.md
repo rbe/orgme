@@ -6,7 +6,7 @@ Each row is one term that the user and the agents use for one thing. `r-record` 
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
 | ADR                 | An architecture decision record: one file that states a rule for every change, with the reason.                                 | `docs/adr/`                              |
 | AI service | The program in its own container that holds the AI settings once and asks the provider for OrgMe and each subsystem. | `docs/adr/ADR-0025.md` |
-| assistant           | The in-app AI helper that answers with tools over the journal, the calendar, and the subsystems; `/mcp` offers the same tools. | `server/src/ai/assistantTools.ts`        |
+| assistant           | The in-app AI helper that answers with tools over the journal, the calendar, and the subsystems, and with those of the AI service. `/mcp` offers the tools of OrgMe and the local ones of the subsystems. | `server/src/ai/assistantTools.ts`        |
 | board               | The files under `docs/` where people and agents leave decisions, plans, and open work.                                          | `docs/`                                  |
 | CI                  | Continuous integration: the GitHub Actions workflow that runs the `make` targets and publishes the container image.             | `docs/pipeline-rules.md`                 |
 | data root           | The one folder that holds all OrgMe data, set by `ORGME_DATADIR` or `--data-dir`, with `~/Documents/OrgMe` as the default.      | `server/src/core/orgMeBootstrapRoot.ts`  |
@@ -15,7 +15,8 @@ Each row is one term that the user and the agents use for one thing. `r-record` 
 | gate                | One of the six checks `make editorconfig`, `make format`, `make lint`, `make test`, `make integration`, and `make coverage`.    | `Makefile`                               |
 | history file        | The record of one slice that has started, in `docs/history/`.                                                                   | `docs/history/`                          |
 | local request guard | The server check that answers 403 unless the Host header is `localhost`, `127.0.0.1`, or `[::1]`; it is not authentication.     | `server/src/core/localRequestGuard.ts`   |
-| MCP                 | Model Context Protocol: the protocol by which `POST /mcp` offers the assistant tools to other programs on the same machine.     | `server/src/ai/mcpServer.ts`             |
+| Memory | The tool of the AI service that keeps notes of the assistant as text files in `~/OrgMe/agent-memory`. | `docs/adr/ADR-0007.md` |
+| MCP                 | Model Context Protocol: the protocol by which `POST /mcp` offers the assistant tools to other programs, and by which the AI service asks a server that the owner added.   | `server/src/ai/mcpServer.ts`             |
 | OrgMe               | The product name in the UI and the docs: a local-first organizer for journal, todos, calendar, and entities, and the shell of the subsystems.      | `README.md`                              |
 | pod                 | The Podman pod `orgme-pod` that `make run` starts with OrgMe and the subsystems listed in `subsystems.json`.                    | `server/src/subsystems/podPlan.ts`       |
 | product charter     | The document that states the modules of OrgMe, its non-goals, and the gate for mobile and remote access.                        | `docs/adr/ADR-0028.md`                   |

@@ -11,7 +11,7 @@ import type { SubsystemList } from "../../core/lib/api.ts";
 // group shows in the bar, and the files page calls the file API only
 // through the forwarding route of the OrgMe server.
 
-const SETTINGS = { meName: "Ich", meId: "me", mcpServers: [] };
+const SETTINGS = { meName: "Ich", meId: "me" };
 const FILES_API = "/api/subsystems/erechnung/files";
 const START_HINT = "Im Repository rbe/erechnung mit „make run“ starten.";
 

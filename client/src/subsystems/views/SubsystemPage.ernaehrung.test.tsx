@@ -12,7 +12,7 @@ import { NO_AI_SET_UP } from "../../ai/testing/aiStates.ts";
 // group shows in the bar, and the diary page calls the diary API only
 // through the forwarding route of the OrgMe server.
 
-const SETTINGS = { meName: "Ich", meId: "me", mcpServers: [] };
+const SETTINGS = { meName: "Ich", meId: "me" };
 const DIARY_API = "/api/subsystems/ernaehrung/api/tagebuch";
 const PLANNER_API = "/api/subsystems/ernaehrung/api/planer";
 // The pages of the planner read the query from the address of the window.

@@ -21,22 +21,6 @@ export interface AIMessage {
   content: string;
 }
 
-// ── MCP ───────────────────────────────────────────────────────────────────────
-
-export type MCPTransport = "stdio" | "sse" | "http";
-
-export interface MCPServerConfig {
-  name: string;
-  transport: MCPTransport;
-  /** stdio only */
-  command?: string;
-  /** stdio only */
-  args?: string[];
-  /** sse / http */
-  url?: string;
-  env?: Record<string, string>;
-}
-
 // ── Agent / Graph ─────────────────────────────────────────────────────────────
 
 export interface AgentConfig {
@@ -48,7 +32,6 @@ export interface AgentConfig {
   maxIterations?: number;
   /** LangChain DynamicStructuredTool instances */
   additionalTools?: unknown[];
-  mcpServers?: MCPServerConfig[];
 }
 
 /** Events emitted by the agent SSE stream */
@@ -60,6 +43,8 @@ export type AgentStreamEvent =
   | { type: "tool_end"; tool: string; output: string }
   /** A tool that reaches the internet waits for the owner's confirmation (ADR-0025 decision 12). */
   | { type: "confirm"; action: ConfirmAction }
+  /** Nobody answered the dialog of this call in time, so the call is gone. */
+  | { type: "confirm_expired"; action: ConfirmAction }
   | { type: "done"; content: string }
   | { type: "error"; message: string };
 
@@ -67,8 +52,10 @@ export type AgentStreamEvent =
 export interface ConfirmAction {
   /** The id for `POST /api/ai/actions/:id/confirm` and `.../cancel`. */
   id: string;
-  /** The subsystem that runs the tool. */
+  /** The subsystem that runs the tool, or `ai` for a tool of the AI service. */
   subsystem: string;
+  /** The answer waits for the dialog and goes on with the result of the tool. */
+  inAnswer?: boolean;
   /** The name of the tool in the assistant, such as `reelbox_download`. */
   tool: string;
   /** The description of the tool. */

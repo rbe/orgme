@@ -35,7 +35,7 @@ function stubApi(states: AiState[]) {
   const answers: Record<string, () => unknown> = {
     "/api/ai/status": () => (states.length > 1 ? states.shift() : states[0]),
     "/api/ai/service/settings": () => NO_PROVIDER,
-    "/api/settings": () => ({ meName: "Alex", mcpServers: [] }),
+    "/api/settings": () => ({ meName: "Alex" }),
     "/api/subsystems": () => ({ subsystems: [] }),
   };
   const fetchMock = vi.fn(async (input: RequestInfo | URL) => {

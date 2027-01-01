@@ -23,7 +23,6 @@ const SETTINGS = {
   meId: "me",
   aiThinking: false,
   aiCaptureClassify: false,
-  mcpServers: [],
 };
 const ANSWERS: Record<string, unknown> = {
   "/api/settings": SETTINGS,

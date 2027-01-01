@@ -381,10 +381,10 @@ describe("Store: settings.json and an unreadable .index.json", () => {
   it("reads a hand-edited non-string value as its JSON text rather than rejecting the file", async () => {
     fs.writeFileSync(
       settingsPath(),
-      JSON.stringify({ aiThinking: true, mcpServers: [] }),
+      JSON.stringify({ aiThinking: true, aiSubsystemTools: {} }),
     );
     const store = await freshStore();
     expect(store.getSetting("aiThinking")).toBe("true");
-    expect(store.getSetting("mcpServers")).toBe("[]");
+    expect(store.getSetting("aiSubsystemTools")).toBe("{}");
   });
 });

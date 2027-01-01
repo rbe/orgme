@@ -3,7 +3,7 @@ import { api, type AppSettings } from "../../core/lib/api.ts";
 
 export type SettingsChange = Partial<Omit<AppSettings, "dataDir" | "meId">>;
 
-/** The parts that a view reads from the query. Names and MCP servers are drafts of the page. */
+/** The parts that a view reads from the query. The name is a draft of the page. */
 export type SwitchChange = Pick<
   SettingsChange,
   "aiThinking" | "aiCaptureClassify" | "aiSubsystemTools"
