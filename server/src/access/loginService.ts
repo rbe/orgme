@@ -137,7 +137,9 @@ export function loginService(folder: string): LoginService {
   return {
     answers: async () => {
       try {
-        return (await ask(folder, "/health")).ok;
+        const { ok, status } = await ask(folder, "/health");
+        if (!ok) throw new LoginServiceError(`status ${status}`);
+        return true;
       } catch (err) {
         if (!(err instanceof LoginServiceError)) throw err;
         console.error(`[access] ${err.message}`);

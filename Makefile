@@ -240,17 +240,10 @@ PRINT_SIGN_IN_LINK = podman run --rm --quiet --entrypoint node -e $(DATA_ENV)=/a
 # the image, OrgMe signs the browser in with its own link, and also on another
 # RUN_HOST_PORT, because the service knows only this address. LOGIN_PREPARE sets the
 # shell variable login_client, which LOGIN_ARGS reads in the same recipe.
-LOGIN_HOST_PORT = 8444
 LOGIN_IMAGE ?= $(SUBSYSTEM_IMAGE_PREFIX)orgme-login:$(SUBSYSTEM_IMAGE_TAG)
 LOGIN_STATE_DIR ?= $${XDG_STATE_HOME:-$$HOME/.local/state}/orgme-login
-LOGIN_RUNS = [ "$$(podman container inspect -f '{{.State.Status}} {{.Image}}' orgme-login 2>/dev/null)" = "running $$(podman image inspect -f '{{.Id}}' "$(LOGIN_IMAGE)")" ]
-LOGIN_START = podman run -d --quiet --replace --name orgme-login -p 127.0.0.1:8453:8443 -v "$(LOGIN_STATE_DIR):/state:z" "$(LOGIN_IMAGE)" >/dev/null
-LOGIN_PREPARE = login_client=; if [ "$(HOST_PORT)" = $(LOGIN_HOST_PORT) ] && podman image exists "$(LOGIN_IMAGE)"; then \
-	  mkdir -p "$(LOGIN_STATE_DIR)/clients/orgme" && chmod 700 "$(LOGIN_STATE_DIR)" || exit 1; \
-	  $(LOGIN_RUNS) || $(LOGIN_START) || exit 1; \
-	  podman run --rm --quiet -v "$(LOGIN_STATE_DIR):/state:z" "$(LOGIN_IMAGE)" sign-in --to orgme || exit 1; \
-	  login_client="$(LOGIN_STATE_DIR)/clients/orgme"; \
-	else $(PRINT_SIGN_IN_LINK); fi
+LOGIN_PREPARE = login_client=$$(LOGIN_IMAGE="$(LOGIN_IMAGE)" LOGIN_STATE_DIR="$(LOGIN_STATE_DIR)" sh scripts/login-service.sh "$(HOST_PORT)") || exit 1; \
+	if [ -z "$$login_client" ]; then $(PRINT_SIGN_IN_LINK); fi
 LOGIN_ARGS = $${login_client:+-e ORGME_LOGIN_CLIENT_DIR=/login-client -v "$$login_client:/login-client:ro,z"}
 AI_IMAGE ?= $(SUBSYSTEM_IMAGE_PREFIX)orgme-ai:$(SUBSYSTEM_IMAGE_TAG)
 AI_SETTINGS_DIR ?= $${XDG_CONFIG_HOME:-$$HOME/.config}/orgme-ai

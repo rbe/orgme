@@ -54,5 +54,5 @@ Gates: `make gates` passed after the last edit.
 
 - plan: proven: the service signs the browser in, goes back to the page, and ends the sign-in, `server/src/access/login.test.ts`.
 - plan: proven: the page goes to the service, keeps an open text, and links to the sign-out, `client/src/access/LoginGate.test.tsx`.
-- plan: not proven: the recipe of `make run` and `make sign-in` has no test. It ran by hand with the image and without it.
+- plan: proven: `make run` starts the service only with its image and on port 8444, and keeps it running, `test/loginService.test.ts`.
 - regression: none, this change fixes no fault.
