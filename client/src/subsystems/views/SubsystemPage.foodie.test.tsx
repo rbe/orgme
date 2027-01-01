@@ -1,6 +1,6 @@
 // id: ADR-0026
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { Layout } from "../../core/components/Layout.tsx";
@@ -45,9 +45,18 @@ function answer(status: number, body: unknown): Response {
   });
 }
 
-function stubApi(list: SubsystemList) {
+/** One person in one flat, and a day without meals. */
+const PLANNED: Record<string, unknown> = {
+  [`${PLANNER_API}/persons`]: [{ id: "p1", name: "Mia", color: "#aabbcc" }],
+  [`${PLANNER_API}/flats`]: [
+    { id: "flat-1", name: "Stadt", type: "home", isPrimary: true },
+  ],
+};
+
+function stubApi(list: SubsystemList, more: Record<string, unknown> = {}) {
   const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
+    if (url in more) return answer(200, more[url]);
     if (url === "/api/subsystems") return answer(200, list);
     if (url === "/api/settings") return answer(200, SETTINGS);
     if (url === "/api/ai/status" || url === `${PLANNER_API}/ai`)
@@ -64,7 +73,16 @@ function stubApi(list: SubsystemList) {
     if (url === `${PLANNER_API}/onboarding`)
       return answer(200, { status: "completed" });
     if (url.startsWith(`${PLANNER_API}/day`))
-      return answer(200, { flatName: "Stadt", presentPersonIds: [] });
+      return answer(200, {
+        flatId: "flat-1",
+        flatName: "Stadt",
+        presentPersonIds: [],
+      });
+    if (url.startsWith(`${PLANNER_API}/shopping`))
+      return answer(200, { items: [] });
+    if (url.startsWith(`${PLANNER_API}/week`))
+      return answer(200, { weekStart: "", weekEnd: "", cells: [], trips: [] });
+    if (url === `${DIARY_API}/mahlzeiten`) return answer(201, { id: "m1" });
     if (url.startsWith(PLANNER_API)) return answer(200, []);
     return answer(200, { exists: false });
   });
@@ -163,6 +181,42 @@ describe("foodie UI package in OrgMe", () => {
     expect(fetchMock.mock.calls.map(([u]) => String(u))).toContain(
       `${PLANNER_API}/flats`,
     );
+  });
+
+  it("opens a day of the food planner from its item in the bar", async () => {
+    const fetchMock = stubApi(foodie("started"), PLANNED);
+    renderShell("/today");
+    fireEvent.click(
+      await screen.findByRole("link", { name: "Foodie: Tag planen" }),
+    );
+    expect(
+      await screen.findByRole("heading", { name: /^Stadt · / }),
+    ).toBeTruthy();
+    expect(screen.getByRole("checkbox", { name: "Mia" })).toBeTruthy();
+    const item = screen.getByRole("link", { name: "Foodie: Tag planen" });
+    expect(item.getAttribute("aria-current")).toBe("page");
+    expect(
+      fetchMock.mock.calls.some(([u]) =>
+        String(u).startsWith(`${PLANNER_API}/day?`),
+      ),
+    ).toBe(true);
+  });
+
+  it("stores a meal of the diary through the forwarding route without a button", async () => {
+    const fetchMock = stubApi(foodie("started"));
+    renderShell("/subsystems/foodie");
+    const food = await screen.findByLabelText("Was genau?");
+    fireEvent.change(food, { target: { value: "Suppe" } });
+    fireEvent.blur(food);
+    await vi.waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        `${DIARY_API}/mahlzeiten`,
+        expect.objectContaining({ method: "POST" }),
+      ),
+    );
+    expect(
+      screen.queryByRole("button", { name: "Mahlzeit speichern" }),
+    ).toBeNull();
   });
 
   it("marks only the item of the open page as active", async () => {
