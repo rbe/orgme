@@ -103,12 +103,23 @@ export function writeShownDates(dataDir: string, dates: ICloudDate[]): void {
   writeJsonFile(datesFile(dataDir), dates, isJsonArray);
 }
 
+/** The events that the owner deleted for good since the last sync started. */
+const purgedEntries = new Set<string>();
+
+export const purgedEntryIds = (): string[] => [...purgedEntries];
+
+export const wasPurged = (entryId: string) => purgedEntries.has(entryId);
+
+export const forgetPurgedEntries = () => purgedEntries.clear();
+
 /**
  * Keeps in the state that the owner deleted an event for good. Without it the
  * next sync would see a missing entry and bring the event back (rule 9).
  */
 export function rememberPurgedEvent(dataDir: string, entryId: string): void {
   const state = readSyncState(dataDir);
+  // A sync that runs now holds its own copy of the state.
+  purgedEntries.add(entryId);
   const link = state?.links[entryId];
   if (!state || !link) return;
   link.purged = true;

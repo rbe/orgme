@@ -13,6 +13,7 @@ import { entitiesRouter } from "./entities/routes.ts";
 import { entriesRouter } from "./journal/routes.ts";
 import { searchRouter } from "./search/routes.ts";
 import { calendarRouter } from "./calendar/routes.ts";
+import { settingsFolder } from "./calendar/icloud/loginFile.ts";
 import { createICloudRouter } from "./calendar/icloud/routes.ts";
 import { aiRouter } from "./ai/routes.ts";
 import { aiServiceRouter } from "./ai/aiServiceRoutes.ts";
@@ -84,6 +85,7 @@ function onListen() {
     : `http://localhost:${PORT}`;
   console.log(`App at ${url}`);
   console.log(`Data: ${dataDir}`);
+  console.log(`Settings: ${settingsFolder()}`);
   console.log(`Access tokens: ${path.join(dataDir, ACCESS_DIR_NAME)}`);
 }
 

@@ -11,7 +11,10 @@ import {
   todayStr,
 } from "../../../../shared/src/journal/journalDates.ts";
 import type { ICloudDate } from "../../../../shared/src/calendar/icloudTypes.ts";
-import { ICloudDateRow } from "../components/ICloudDateRow.tsx";
+import {
+  ICloudDateRow,
+  ICloudDatesFailed,
+} from "../components/ICloudDateRow.tsx";
 import { DAY_TEXTS } from "../lib/dayTexts.ts";
 import { dueEntriesQuery, type DueEntries } from "../lib/dueToday.ts";
 import { useICloudDates } from "../lib/useICloudDates.ts";
@@ -82,9 +85,11 @@ function TodayEntries({
   captured,
   due,
   dates,
+  datesArrived,
   complete,
 }: {
   dates: ICloudDate[];
+  datesArrived: boolean;
   captured: Entry[];
   due: DueEntries;
   /** False when one of the reads failed. Then no text says "nothing". */
@@ -105,7 +110,10 @@ function TodayEntries({
   const nothingDue =
     shown.length === 0 && events.length === 0 && dates.length === 0;
 
-  if (complete && nothingDue && captured.length === 0)
+  // No text says "nothing" before each read has answered.
+  const mayBeEmpty = complete && datesArrived && nothingDue;
+
+  if (mayBeEmpty && captured.length === 0)
     return <EmptyState>{t("nothingToday")}</EmptyState>;
   return (
     <>
@@ -113,7 +121,7 @@ function TodayEntries({
       <TodaySection title={t("dueToday")} entries={open} />
       <TodaySection title={t("followUps")} entries={followUps} />
       <TodaySection title={t("events")} entries={events} dates={dates} />
-      {complete && nothingDue && <EmptyState>{t("nothingDue")}</EmptyState>}
+      {mayBeEmpty && <EmptyState>{t("nothingDue")}</EmptyState>}
       {alsoCaptured.length > 0 && <CapturedToday entries={alsoCaptured} />}
     </>
   );
@@ -133,12 +141,13 @@ function TodayPage() {
     refetchInterval: REFRESH_MS,
   });
 
-  const dates = useICloudDates(today, today);
+  const icloud = useICloudDates(today, today);
   const complete = !!captured.data && !!due.data;
 
   function reload() {
     void captured.refetch();
     void due.refetch();
+    void icloud.refetch();
   }
 
   return (
@@ -153,10 +162,12 @@ function TodayPage() {
               {t("failed")}
             </ErrorState>
           )}
+          {icloud.failed && <ICloudDatesFailed />}
           <TodayEntries
             captured={captured.data ?? []}
             due={due.data ?? NOTHING_DUE}
-            dates={dates}
+            dates={icloud.dates}
+            datesArrived={icloud.arrived}
             complete={complete}
           />
         </>

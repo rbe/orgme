@@ -12,6 +12,11 @@
   margin: 0;
 }
 
+.icloud-sync .ui-btn[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 .icloud-error {
   color: var(--bad);
 }
@@ -109,6 +114,9 @@
 @media (min-width: 701px) {
   .cal-page .icloud-sync {
     flex: none;
+    /* Room for the focus ring, which the scroll box would cut off. */
+    margin: -4px;
+    padding: 4px;
     max-height: 50%;
     overflow-y: auto;
   }

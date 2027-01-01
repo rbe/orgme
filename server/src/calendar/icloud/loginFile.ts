@@ -8,7 +8,11 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { atomicWriteFileSync } from "../../core/atomicWrite.ts";
-import { isJsonObject, readJsonFile } from "../../core/dataFile.ts";
+import {
+  isJsonObject,
+  readJsonFile,
+  UnreadableDataFileError,
+} from "../../core/dataFile.ts";
 import type { ICloudLogin } from "./icloudFetch.ts";
 
 export function settingsFolder(env: NodeJS.ProcessEnv = process.env): string {
@@ -25,11 +29,15 @@ const isLogin = (value: unknown) =>
   typeof value.password === "string";
 
 export function readLogin(folder: string, rootId: string): ICloudLogin | null {
-  return readJsonFile<ICloudLogin | null>(
-    loginPath(folder, rootId),
-    null,
-    isLogin,
-  );
+  const file = loginPath(folder, rootId);
+  try {
+    return readJsonFile<ICloudLogin | null>(file, null, isLogin);
+  } catch (err) {
+    // The cause quotes the file, and the log writes each cause.
+    if (err instanceof UnreadableDataFileError)
+      throw new UnreadableDataFileError(file, "shape");
+    throw err;
+  }
 }
 
 export function writeLogin(

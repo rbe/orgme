@@ -70,7 +70,7 @@ Every other route of `/api` answers `401` `{ error }` without the cookie of the 
 
 ## `/api/calendar/icloud` (mounted at `/api/calendar/icloud`, before `/api/calendar`)
 
-The sync with iCloud ([ADR-2027-01-01-rs6](../../../docs/adr/ADR-2027-01-01-rs6.md)). Only `PUT /login` and `POST /sync` call iCloud, and only a button of the owner calls them. Each route but `/dates` answers `ICloudStatus`. `400` for a wrong body, `409` while another change or sync runs and when no login is stored, `502` when iCloud refuses or does not answer.
+The sync with iCloud ([ADR-2027-01-01-rs6](../../../docs/adr/ADR-2027-01-01-rs6.md)). Only `PUT /login` and `POST /sync` call iCloud, and only a button of the owner calls them. Each route but `/dates` answers `ICloudStatus`. `400` for a wrong body, `409` while another change or sync runs, and for `/calendars` and `/sync` when no login is stored, `502` when iCloud refuses or does not answer.
 
 | Method | Path                                   | Body or query                                               |
 | ------ | -------------------------------------- | ----------------------------------------------------------- |

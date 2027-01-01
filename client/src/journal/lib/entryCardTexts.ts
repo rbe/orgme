@@ -20,6 +20,11 @@ const DE = {
   lengthMinutes: "Länge in Minuten",
   lengthDays: "Anzahl Tage",
   allDay: "ganztägig",
+  timeMissing: "Bitte eine Uhrzeit eingeben.",
+  timeUnreadable: "Diese Uhrzeit ist nicht lesbar.",
+  lengthInvalid: "Bitte eine ganze Zahl ab 1 eingeben.",
+  changedMeanwhile:
+    "Der Eintrag wurde inzwischen geändert. Kopiere deinen Text, brich ab und öffne den Eintrag erneut.",
   until: "bis {date}",
   toggleAgent: "Agent umschalten",
   agentHint: "KI-Agent mit Tools",
@@ -66,6 +71,11 @@ export const ENTRY_CARD_TEXTS: Texts<keyof typeof DE> = {
     lengthMinutes: "Length in minutes",
     lengthDays: "Number of days",
     allDay: "all day",
+    timeMissing: "Enter a time.",
+    timeUnreadable: "This time cannot be read.",
+    lengthInvalid: "Enter a whole number of 1 or more.",
+    changedMeanwhile:
+      "The entry changed in the meantime. Copy your text, cancel, and open the entry again.",
     until: "until {date}",
     toggleAgent: "Show or hide the agent",
     agentHint: "AI agent with tools",

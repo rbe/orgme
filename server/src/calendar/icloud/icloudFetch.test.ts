@@ -39,6 +39,19 @@ describe("the hosts of iCloud", () => {
   });
 });
 
+describe("a large answer", () => {
+  it("ends at the limit, also without a length in its head", async () => {
+    const own = await startServer((_req, res) => {
+      res.write("x".repeat(600));
+      res.end("x".repeat(600));
+    });
+    const server = { url: `http://${own}/`, allows: () => true };
+    await expect(icloudFetch(login, server, 1000)(server.url)).rejects.toThrow(
+      "zu groß",
+    );
+  });
+});
+
 describe("a redirect", () => {
   it("never takes the password to another host", async () => {
     const seen: string[] = [];

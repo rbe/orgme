@@ -183,6 +183,54 @@ describe("list_events", () => {
     ]);
   });
 
+  // id: ADR-2027-01-01-rs6
+  it("gives an event of more days on the first day of the range", async () => {
+    store.upsertEntry(
+      entry({
+        id: "trip",
+        type: "event",
+        date: "2026-04-28",
+        duration: "5d",
+        last_day: "2026-05-02",
+      }),
+    );
+    const rows = JSON.parse(
+      await run("list_events", { from: "2026-05-01", to: "2026-05-31" }),
+    );
+    expect(rows).toEqual([
+      expect.objectContaining({ id: "trip", date: "2026-05-01" }),
+    ]);
+  });
+
+  // id: ADR-2027-01-01-rs6
+  it("names a date that only iCloud has, without an id", async () => {
+    const { writeShownDates } = await import("../calendar/icloud/syncState.ts");
+    const date = "2026-05-04";
+    writeShownDates(root, [
+      {
+        title: "Chorprobe",
+        date,
+        time: "18:00",
+        length: "90m",
+        lastDay: date,
+        location: "Gemeindehaus",
+        calendar: "Privat",
+        reason: "series",
+      },
+    ]);
+    const rows = JSON.parse(
+      await run("list_events", { from: "2026-05-01", to: "2026-05-31" }),
+    );
+    expect(rows).toEqual([
+      {
+        date,
+        type: "event",
+        content: "18:00 · Chorprobe · Gemeindehaus",
+        onlyInICloud: true,
+      },
+    ]);
+  });
+
   it("spans months", async () => {
     const rows = JSON.parse(
       await run("list_events", { from: "2026-03-25", to: "2026-04-05" }),

@@ -4,11 +4,15 @@
  */
 
 import { createHash } from "node:crypto";
+import { setImmediate } from "node:timers/promises";
 import { v5 as uuidv5 } from "uuid";
 import type {
   ICloudCalendar,
   ICloudChoice,
+  ICloudConflict,
+  ICloudCounts,
   ICloudDate,
+  ICloudProblem,
   ICloudProblemCode,
   OrgMeVersion,
   SyncedEvent,
@@ -25,12 +29,14 @@ import {
 import {
   chosenStep,
   decideStep,
+  isSame,
   saysTheSame,
   type RemoteVersion,
   type SyncedPair,
   type SyncStep,
 } from "./decideSync.ts";
 import type { ICloudClient, RemoteFile, WriteResult } from "./icloudClient.ts";
+import { UnreadableDataFileError } from "../../core/dataFile.ts";
 import { ICloudError } from "./icloudError.ts";
 import {
   changedEventIcs,
@@ -41,16 +47,21 @@ import {
   type ReadEvent,
 } from "./icsEvent.ts";
 import {
-  readSyncState,
+  forgetPurgedEntries,
+  purgedEntryIds,
+  wasPurged,
   writeShownDates,
   writeSyncState,
   type EventLink,
   type SyncState,
 } from "./syncState.ts";
+import { withinTimeLimit } from "./timeLimit.ts";
 import { instantOf, wallTimeOf } from "./zonedTime.ts";
 
 const DAYS_BACK = 30;
 const DAYS_AHEAD = 365;
+/** The page and the assistant read all of them at once. */
+const MAX_SHOWN_DATES = 20_000;
 /** Any fixed UUID: the id of an entry from iCloud comes from it and the address. */
 const ENTRY_NAMESPACE = "0d9a1c9e-6a53-4f0f-9a86-2f3c7d5b8e10";
 
@@ -96,11 +107,28 @@ function orgmeVersion(entry: EventEntry): OrgMeVersion {
 const titleOf = ({ read }: RemoteEvent) =>
   read.kind === "single" ? read.event.title : read.title;
 
+/** Logs where it failed. The text of the error can quote the event. */
+function logFailure(what: string, err: unknown): void {
+  const { name, stack = "" } = err instanceof Error ? err : new Error();
+  const frames = stack.split("\n").filter((line) => /^\s+at /.test(line));
+  const { code = "" } = err as NodeJS.ErrnoException;
+  console.error(
+    [`[icloud] ${what}: ${name} ${code}`.trim(), ...frames.slice(0, 5)].join(
+      "\n",
+    ),
+  );
+}
+
 class CalendarSync {
   private readonly range: DayRange;
   private readonly today: string;
   private readonly dates: ICloudDate[] = [];
   private readonly settled = new Set<string>();
+  private readonly conflicts: ICloudConflict[] = [];
+  private readonly problems: ICloudProblem[] = [];
+  private readonly counts: ICloudCounts = { toOrgMe: 0, toICloud: 0 };
+  /** The id of the entry by the address of its event. */
+  private readonly entryIds: Map<string, string>;
 
   constructor(
     private readonly dataDir: string,
@@ -109,6 +137,9 @@ class CalendarSync {
     private readonly choices: ICloudChoice[],
     now: Date,
   ) {
+    this.entryIds = new Map(
+      Object.entries(state.links).map(([id, { url }]) => [url, id]),
+    );
     this.today = wallTimeOf(now, state.zone).date;
     this.range = {
       from: addDaysToKey(this.today, -DAYS_BACK),
@@ -117,38 +148,41 @@ class CalendarSync {
   }
 
   async run(now: Date): Promise<void> {
-    const { state } = this;
-    state.conflicts = [];
-    state.problems = [];
-    state.lastCounts = { toOrgMe: 0, toICloud: 0 };
+    forgetPurgedEntries();
+    try {
+      await this.settleAll();
+    } finally {
+      // Also after a stop in the middle, so the next sync knows each change.
+      this.save();
+    }
+    const { conflicts, problems, counts: lastCounts } = this;
+    const lastSync = now.toISOString();
+    Object.assign(this.state, { conflicts, problems, lastCounts, lastSync });
+    writeShownDates(this.dataDir, this.dates);
+    this.save();
+  }
+
+  private async settleAll(): Promise<void> {
     const calendars = this.selectedCalendars(await this.client.calendars());
     const remotes = await this.readCalendars(calendars);
     this.followMovedEvents(remotes);
     for (const remote of remotes) await this.settleRemote(remote);
     await this.settleAbsentEvents(calendars);
     await this.sendNewEvents(calendars);
-    writeShownDates(this.dataDir, this.dates);
-    state.lastSync = now.toISOString();
-    this.save();
   }
 
   private save(): void {
-    this.takePurgedEvents();
+    // The owner can empty the recycle bin while a sync waits for iCloud.
+    for (const entryId of purgedEntryIds()) {
+      const link = this.state.links[entryId];
+      if (link && readEventEntry(entryId).kind === "missing")
+        link.purged = true;
+    }
     writeSyncState(this.dataDir, this.state);
   }
 
-  /** The owner can empty the recycle bin while a sync waits for iCloud. */
-  private takePurgedEvents(): void {
-    const stored = readSyncState(this.dataDir)?.links ?? {};
-    for (const [entryId, { purged }] of Object.entries(stored)) {
-      const link = this.state.links[entryId];
-      if (purged && link && readEventEntry(entryId).kind === "missing")
-        link.purged = true;
-    }
-  }
-
   private report(code: ICloudProblemCode, name: string): void {
-    this.state.problems.push({ code, name });
+    this.problems.push({ code, name });
   }
 
   /** Takes the calendars that iCloud has now, and names a selected one that is gone. */
@@ -194,8 +228,9 @@ class CalendarSync {
       const remote = { file, calendar, read };
       if (!isSingle(remote)) this.showDates(remote);
       return remote;
-    } catch {
-      const linked = this.linkedId(file.url);
+    } catch (err) {
+      logFailure("One event cannot be read", err);
+      const linked = this.entryIds.get(file.url);
       if (linked) this.settled.add(linked);
       const title = linked && this.state.links[linked].event.title;
       this.report("unreadable", title || calendar.name);
@@ -205,46 +240,91 @@ class CalendarSync {
 
   private showDates({ file, calendar, read }: RemoteEvent): void {
     const reason = read.kind === "shown" ? read.reason : "calendar";
-    for (const date of shownDatesOf(file.ics, this.range, this.state.zone))
+    const dates = withinTimeLimit(() =>
+      shownDatesOf(file.ics, this.range, this.state.zone),
+    );
+    if (this.dates.length + dates.length > MAX_SHOWN_DATES)
+      throw new RangeError("Too many dates");
+    for (const date of dates)
       this.dates.push({ ...date, calendar: calendar.name, reason });
   }
 
   // ── Pairs ─────────────────────────────────────────────────────────────────
 
-  private linkedId(url: string): string | undefined {
-    const links = Object.entries(this.state.links);
-    return links.find(([, link]) => link.url === url)?.[0];
+  private setLink(entryId: string, link: EventLink): void {
+    this.dropLink(entryId);
+    this.state.links[entryId] = link;
+    this.entryIds.set(link.url, entryId);
+  }
+
+  private dropLink(entryId: string): void {
+    const link = this.state.links[entryId];
+    if (link) this.entryIds.delete(link.url);
+    delete this.state.links[entryId];
   }
 
   /** An event that moved to another calendar has a new address and its old UID. */
   private followMovedEvents(remotes: RemoteEvent[]): void {
     const singles = remotes.filter(isSingle);
     const urls = new Set(remotes.map(({ file }) => file.url));
-    for (const link of Object.values(this.state.links)) {
+    const byUid = new Map(singles.map((s) => [s.read.uid, s]));
+    for (const [entryId, link] of Object.entries(this.state.links)) {
       if (urls.has(link.url)) continue;
-      const moved = singles.find(
-        ({ file, read }) =>
-          read.uid === link.uid && this.linkedId(file.url) === undefined,
-      );
-      if (!moved) continue;
-      link.url = moved.file.url;
-      link.calendar = moved.calendar.url;
+      const moved = byUid.get(link.uid);
+      if (moved && !this.entryIds.has(moved.file.url))
+        this.followTo(entryId, link, moved);
     }
   }
 
-  /** The entry of an event. The UID of an event from OrgMe is the id of its entry. */
+  private followTo(
+    entryId: string,
+    link: EventLink,
+    { file, calendar }: RemoteEvent,
+  ): void {
+    this.setLink(entryId, { ...link, url: file.url, calendar: calendar.url });
+  }
+
+  /** A moved event that is outside the time range, before it counts as gone. */
+  private async findMovedEvent(
+    entryId: string,
+    link: EventLink,
+    calendars: ICloudCalendar[],
+  ): Promise<RemoteEvent | null> {
+    if (!link.uid || readEventEntry(entryId).kind !== "event") return null;
+    for (const calendar of calendars)
+      for (const url of await this.client.urlsOfUid(calendar.url, link.uid)) {
+        const file = this.entryIds.has(url)
+          ? null
+          : await this.client.event(url);
+        if (!file) continue;
+        const read = readEvent(file.ics, this.state.zone);
+        const remote: RemoteEvent = { file, calendar, read };
+        if (!isSingle(remote) || remote.read.uid !== link.uid) continue;
+        this.followTo(entryId, link, remote);
+        return remote;
+      }
+    return null;
+  }
+
+  /**
+   * The entry of an event. The UID of an event from OrgMe is the id of its
+   * entry, and the id of an entry from iCloud comes from the UID. So both find
+   * each other without a state too. A copy with the same UID gets its own id.
+   */
   private entryIdOf({ file, read }: RemoteEvent): string {
-    const linked = this.linkedId(file.url);
+    const linked = this.entryIds.get(file.url);
     if (linked) return linked;
-    const isOwn =
-      read.kind === "single" && readEventEntry(read.uid).kind !== "missing";
-    return isOwn && !this.state.links[read.uid]
-      ? read.uid
-      : uuidv5(file.url, ENTRY_NAMESPACE);
+    const uid = read.kind === "single" ? read.uid : "";
+    const isFree = (id: string) =>
+      !this.state.links[id] && !this.settled.has(id);
+    if (uid && isFree(uid) && readEventEntry(uid).kind !== "missing")
+      return uid;
+    const fromUid = uuidv5(uid || file.url, ENTRY_NAMESPACE);
+    return isFree(fromUid) ? fromUid : uuidv5(file.url, ENTRY_NAMESPACE);
   }
 
   private async settleRemote(remote: RemoteEvent): Promise<void> {
-    if (!isSingle(remote) && !this.linkedId(remote.file.url)) return;
+    if (!isSingle(remote) && !this.entryIds.get(remote.file.url)) return;
     await this.guard(titleOf(remote), () =>
       this.settle(this.entryIdOf(remote), remote),
     );
@@ -258,7 +338,9 @@ class CalendarSync {
       await this.guard(link.event.title, async () => {
         if (this.isPastAndUnchanged(entryId, link)) return;
         const file = await this.client.event(link.url);
-        const remote = file && this.readFile(file, calendar);
+        const remote = file
+          ? this.readFile(file, calendar)
+          : await this.findMovedEvent(entryId, link, calendars);
         if (file && !remote) return;
         await this.settle(entryId, remote ?? undefined);
       });
@@ -281,10 +363,10 @@ class CalendarSync {
     try {
       await work();
     } catch (err) {
-      if (err instanceof ICloudError) throw err;
-      // The name of the error only: its text can quote the event.
-      const kind = err instanceof Error ? err.name : typeof err;
-      console.error(`[icloud] One event did not sync: ${kind}`);
+      const isForAll =
+        err instanceof ICloudError || err instanceof UnreadableDataFileError;
+      if (isForAll) throw err;
+      logFailure("One event did not sync", err);
       this.report("failed", name);
     }
   }
@@ -296,12 +378,13 @@ class CalendarSync {
       entryId,
       at,
       base: link?.event ?? null,
-      purged: link?.purged === true,
+      purged: link?.purged === true || wasPurged(entryId),
       entry: readEventEntry(entryId),
       remote: versionOf(at),
     };
     await this.take(this.stepOf(pair), pair);
-    this.save();
+    // Without a wait for iCloud, the other requests of OrgMe get their turn.
+    if (this.settled.size % 20 === 0) await setImmediate();
   }
 
   private stepOf(pair: Pair): SyncStep {
@@ -318,23 +401,26 @@ class CalendarSync {
 
   private async take(step: SyncStep, pair: Pair): Promise<void> {
     const { entryId, entry, at } = pair;
-    const { links, lastCounts } = this.state;
     if (step === "askOwner") return this.ask(pair);
-    if (step === "forget") return void delete links[entryId];
+    if (step === "forget") return this.dropLink(entryId);
     if (step === "trashEntry") {
       trashEventEntry(entryId);
-      lastCounts.toOrgMe++;
-      return void delete links[entryId];
+      this.counts.toOrgMe++;
+      return this.dropLink(entryId);
     }
     if (step === "createAtICloud" && entry.kind === "event")
-      return this.create(entryId, entry.event, links[entryId].calendar);
+      return this.create(
+        entryId,
+        entry.event,
+        this.state.links[entryId].calendar,
+      );
     if (!at || !isSingle(at)) return;
     if (step === "deleteAtICloud") return this.deleteEvent(entryId, at);
     if (step === "toICloud" && entry.kind === "event")
       return this.changeEvent(entryId, at, entry.event);
     if (step === "toEntry") {
       writeEventEntry(entryId, at.read.event, at.read.location);
-      lastCounts.toOrgMe++;
+      this.counts.toOrgMe++;
     }
     if (step === "keep" && entry.kind === "event")
       this.followLocation(entryId, entry, at.read.location);
@@ -352,7 +438,7 @@ class CalendarSync {
   }
 
   private ask(pair: Pair): void {
-    this.state.conflicts.push({
+    this.conflicts.push({
       entryId: pair.entryId,
       version: pairVersion(pair),
       orgme: orgmeVersion(pair.entry),
@@ -361,17 +447,17 @@ class CalendarSync {
   }
 
   private link(entryId: string, at: SingleRemote): void {
-    this.state.links[entryId] = {
+    this.setLink(entryId, {
       url: at.file.url,
       calendar: at.calendar.url,
       uid: at.read.uid,
       event: at.read.event,
-    };
+    });
   }
 
   /** True when iCloud took the write. Else the result names the event. */
   private accepted(result: WriteResult, title: string): boolean {
-    if (result === "done") this.state.lastCounts.toICloud++;
+    if (result === "done") this.counts.toICloud++;
     else
       this.report(
         result === "changed" ? "changed-meanwhile" : "refused",
@@ -382,8 +468,9 @@ class CalendarSync {
 
   private async deleteEvent(entryId: string, at: SingleRemote): Promise<void> {
     const result = await this.client.remove(at.file);
-    if (this.accepted(result, at.read.event.title))
-      delete this.state.links[entryId];
+    if (!this.accepted(result, at.read.event.title)) return;
+    this.dropLink(entryId);
+    this.save();
   }
 
   private async changeEvent(
@@ -395,20 +482,8 @@ class CalendarSync {
     const ics = changedEventIcs(at.file.ics, at.read.event, event, zone);
     const result = await this.client.replace(at.file, ics);
     if (!this.accepted(result, event.title)) return;
-    this.linkSent(entryId, at.file.url, at.calendar.url, at.read.uid, ics);
-  }
-
-  /** The state holds what OrgMe sent, so a later difference is a change. */
-  private linkSent(
-    entryId: string,
-    url: string,
-    calendar: string,
-    uid: string,
-    ics: string,
-  ): void {
-    const read = readEvent(ics, this.state.zone);
-    if (read.kind !== "single") return;
-    this.state.links[entryId] = { url, calendar, uid, event: read.event };
+    const place = { url: at.file.url, calendar: at.calendar.url };
+    this.linkSent(entryId, { ...place, uid: at.read.uid }, event, ics);
   }
 
   private async create(
@@ -421,7 +496,25 @@ class CalendarSync {
     const ics = newEventIcs(entryId, event, this.state.zone);
     const result = await this.client.create(url, ics);
     if (this.accepted(result, event.title))
-      this.linkSent(entryId, url, calendar, entryId, ics);
+      this.linkSent(entryId, { url, calendar, uid: entryId }, event, ics);
+  }
+
+  /** The state holds what OrgMe sent, so a later difference is a change. */
+  private linkSent(
+    entryId: string,
+    place: Omit<EventLink, "event">,
+    sent: SyncedEvent,
+    ics: string,
+  ): void {
+    const read = readEvent(ics, this.state.zone);
+    if (read.kind !== "single") return;
+    this.setLink(entryId, { ...place, event: read.event });
+    this.save();
+    // iCloud has no 02:30 in the night that skips that hour. The entry follows.
+    const entry = readEventEntry(entryId);
+    const isAsSent = entry.kind === "event" && isSame(entry.event, sent);
+    if (isAsSent && !saysTheSame(sent, read.event))
+      writeEventEntry(entryId, read.event, read.location);
   }
 
   // ── New events of OrgMe ───────────────────────────────────────────────────
@@ -437,7 +530,6 @@ class CalendarSync {
       await this.guard(entry.event.title, () =>
         this.create(entryId, entry.event, calendar.url),
       );
-      this.save();
     }
   }
 }

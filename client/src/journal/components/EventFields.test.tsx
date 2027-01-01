@@ -41,6 +41,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** Gives the shown card the entry as a refetch would. */
+let reload: (next: Partial<Entry>) => void;
+
 function show(over: Partial<Entry> = {}) {
   const puts: Record<string, unknown>[] = [];
   vi.stubGlobal(
@@ -51,11 +54,13 @@ function show(over: Partial<Entry> = {}) {
     }),
   );
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(
+  const card = (entry: Entry) => (
     <QueryClientProvider client={qc}>
-      <EntryCard entry={{ ...EVENT, ...over }} />
-    </QueryClientProvider>,
+      <EntryCard entry={entry} />
+    </QueryClientProvider>
   );
+  const { rerender } = render(card({ ...EVENT, ...over }));
+  reload = (next) => rerender(card({ ...EVENT, ...over, ...next }));
   return puts;
 }
 
@@ -68,11 +73,16 @@ const change = (label: string, value: string) =>
 const wholeDays = () =>
   fireEvent.click(screen.getByRole("checkbox", { name: "Ganztägig" }));
 
+const press = (name: string) =>
+  fireEvent.click(screen.getByRole("button", { name }));
+
+/** Lets a save that should not happen reach the server. */
+const settle = () => new Promise((r) => setTimeout(r, 20));
+
 async function save(puts: Record<string, unknown>[]) {
-  fireEvent.click(screen.getByRole("button", { name: "Speichern" }));
+  press("Speichern");
   await waitFor(() => expect(puts).toHaveLength(1));
-  const { content: _content, ...rest } = puts[0];
-  return rest;
+  return puts[0];
 }
 
 describe("the event on its card", () => {
@@ -95,10 +105,13 @@ describe("the event on its card", () => {
 });
 
 describe("the fields of an event", () => {
-  it("sends neither time nor length when they stay", async () => {
+  it("sends nothing and closes when nothing changed", async () => {
     const puts = show();
     edit();
-    expect(await save(puts)).toEqual({});
+    press("Speichern");
+    await settle();
+    expect(puts).toEqual([]);
+    expect(screen.queryByRole("button", { name: "Speichern" })).toBeNull();
   });
 
   it("sends the time and the length that changed", async () => {
@@ -115,7 +128,9 @@ describe("the fields of an event", () => {
     expect(
       (screen.getByLabelText("Länge in Minuten") as HTMLInputElement).value,
     ).toBe("");
-    expect(await save(puts)).toEqual({});
+    press("Speichern");
+    await settle();
+    expect(puts).toEqual([]);
   });
 
   it("makes one whole day of an event", async () => {
@@ -133,11 +148,101 @@ describe("the fields of an event", () => {
     expect(await save(puts)).toEqual({ duration: "4d" });
   });
 
-  it("clears the days when the event gets a time of day", async () => {
+  it("gives a former whole day 60 minutes", async () => {
     const puts = show({ duration: "2d", time: "00:00" });
     edit();
     wholeDays();
+    expect(
+      (screen.getByLabelText("Länge in Minuten") as HTMLInputElement).value,
+    ).toBe("60");
     change("Uhrzeit", "08:00");
-    expect(await save(puts)).toEqual({ time: "08:00", duration: "" });
+    expect(await save(puts)).toEqual({ time: "08:00", duration: "60m" });
+  });
+
+  it("clears a known length that the owner empties", async () => {
+    const puts = show();
+    edit();
+    change("Länge in Minuten", "");
+    expect(await save(puts)).toEqual({ duration: "" });
+  });
+});
+
+describe("a field that cannot be saved", () => {
+  async function refused(
+    puts: Record<string, unknown>[],
+    label: string,
+    message: string,
+  ) {
+    press("Speichern");
+    await settle();
+    expect(puts).toEqual([]);
+    const input = screen.getByLabelText(label);
+    expect(input.getAttribute("aria-invalid")).toBe("true");
+    const id = input.getAttribute("aria-describedby")!;
+    expect(document.getElementById(id)?.textContent).toBe(message);
+  }
+
+  it("is an empty time of a timed event", async () => {
+    const puts = show();
+    edit();
+    change("Uhrzeit", "");
+    await refused(puts, "Uhrzeit", "Bitte eine Uhrzeit eingeben.");
+  });
+
+  it.each(["0", "1.5", "-3"])("is the length %s", async (length) => {
+    const puts = show();
+    edit();
+    change("Länge in Minuten", length);
+    await refused(
+      puts,
+      "Länge in Minuten",
+      "Bitte eine ganze Zahl ab 1 eingeben.",
+    );
+  });
+
+  it("is text that the browser cannot read", async () => {
+    const puts = show({ duration: null });
+    edit();
+    Object.defineProperty(
+      screen.getByLabelText("Länge in Minuten"),
+      "validity",
+      { value: { badInput: true } },
+    );
+    await refused(
+      puts,
+      "Länge in Minuten",
+      "Bitte eine ganze Zahl ab 1 eingeben.",
+    );
+  });
+});
+
+describe("an entry that changed while the editor was open", () => {
+  it.each<Partial<Entry>>([
+    { content: "Zahnarzt Dr. Weiß" },
+    { date: "2027-03-05" },
+    { time: "11:00" },
+    { duration: "30m" },
+  ])("is not saved over: %o", async (next) => {
+    const puts = show();
+    edit();
+    change("Länge in Minuten", "45");
+    reload(next);
+    expect(screen.getByRole("alert").textContent).toContain(
+      "inzwischen geändert",
+    );
+    press("Speichern");
+    await settle();
+    expect(puts).toEqual([]);
+    expect(
+      (screen.getByLabelText("Länge in Minuten") as HTMLInputElement).value,
+    ).toBe("45");
+  });
+
+  it("saves when another field of it changed", async () => {
+    const puts = show();
+    edit();
+    change("Länge in Minuten", "45");
+    reload({ priority: "high" });
+    expect(await save(puts)).toEqual({ duration: "45m" });
   });
 });

@@ -45,9 +45,10 @@ interface ShownEvent {
 
 export type ReadEvent = SingleEvent | ShownEvent;
 
-/** A rule that gives more dates than this is not read to its end. */
+/** A series beyond these limits counts as unreadable. */
 const MAX_SERIES_STEPS = 50_000;
-const DEFAULT_LENGTH = "60m";
+const MAX_SERIES_DATES = 20_000;
+const DEFAULT_MINUTES = 60;
 const MINUTE_MS = 60_000;
 
 const pad = (n: number, width = 2) => String(n).padStart(width, "0");
@@ -174,7 +175,9 @@ function seriesDates(
   const series = new ICAL.Event(master);
   const dates: ShownDate[] = [];
   const iterator = series.iterator();
-  for (let step = 0; step < MAX_SERIES_STEPS; step++) {
+  for (let step = 0; ; step++) {
+    if (step > MAX_SERIES_STEPS || dates.length > MAX_SERIES_DATES)
+      throw new RangeError("The series has too many dates");
     const next = iterator.next();
     if (!next || clockIn(next, zone).date > range.to) break;
     const { item, startDate, endDate } = series.getOccurrenceDetails(next);
@@ -227,8 +230,9 @@ function timeLike(
   wall: WallTime,
   addMinutes: number,
   zone: string,
+  hasNamedZone: boolean,
 ): ICAL.Time {
-  if (before && !before.isDate && isFloating(before)) {
+  if (before && !before.isDate && isFloating(before) && !hasNamedZone) {
     const floating = ICAL.Time.fromDateTimeString(
       `${wall.date}T${wall.time}:00`,
     );
@@ -238,7 +242,18 @@ function timeLike(
   const start = instantOf(wall, zone).getTime();
   const instant = new Date(start + addMinutes * MINUTE_MS);
   const utc = ICAL.Time.fromJSDate(instant, true);
-  return before && !before.isDate ? utc.convertToZone(before.zone) : utc;
+  // A named zone without its rules cannot be calculated, so UTC stands there.
+  return before && !before.isDate && !isFloating(before)
+    ? utc.convertToZone(before.zone)
+    : utc;
+}
+
+/** The minutes of an event whose length OrgMe does not know, such as none. */
+function lengthBefore(vevent: ICAL.Component): number {
+  if (!vevent.hasProperty("dtstart")) return DEFAULT_MINUTES;
+  const { startDate, endDate } = new ICAL.Event(vevent);
+  if (startDate.isDate) return DEFAULT_MINUTES;
+  return Math.round((endDate.toUnixTime() - startDate.toUnixTime()) / 60);
 }
 
 function setStartAndEnd(
@@ -249,15 +264,18 @@ function setStartAndEnd(
   const before = vevent.hasProperty("dtstart")
     ? new ICAL.Event(vevent).startDate
     : null;
-  const { count } = readEventLength(length ?? DEFAULT_LENGTH)!;
+  const hasNamedZone = vevent.getFirstProperty("dtstart")?.getParameter("tzid");
+  const count = readEventLength(length)?.count ?? lengthBefore(vevent);
   vevent.removeAllProperties("duration");
   if (isWholeDays(length)) {
     setTime(vevent, "dtstart", dayTime(date));
     setTime(vevent, "dtend", dayTime(addDaysToKey(date, count)));
     return;
   }
-  setTime(vevent, "dtstart", timeLike(before, { date, time }, 0, zone));
-  setTime(vevent, "dtend", timeLike(before, { date, time }, count, zone));
+  const at = (minutes: number) =>
+    timeLike(before, { date, time }, minutes, zone, Boolean(hasNamedZone));
+  setTime(vevent, "dtstart", at(0));
+  setTime(vevent, "dtend", at(count));
 }
 
 function setText(vevent: ICAL.Component, name: string, text: string): void {
@@ -300,7 +318,10 @@ export function changedEventIcs(
   const calendar = calendarOf(ics);
   const vevent = calendar.getFirstSubcomponent("vevent");
   if (!vevent) throw new Error("No event");
-  const wanted = { ...after, length: after.length ?? before.length };
+  // Whole days have no time of day, so a time ends them (rule 4).
+  const endsWholeDays = isWholeDays(before.length) && after.time !== "00:00";
+  const length = after.length ?? (endsWholeDays ? null : before.length);
+  const wanted = { ...after, length };
   if (wanted.title !== before.title) setText(vevent, "summary", wanted.title);
   if (wanted.notes !== before.notes) {
     setText(vevent, "description", wanted.notes);

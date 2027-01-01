@@ -27,6 +27,8 @@ export const ICLOUD: CalendarServer = {
 
 const TIMEOUT_MS = 60_000;
 const MAX_REDIRECTS = 5;
+/** Each list of CalDAV ends with this element. */
+const END_OF_LIST = /<[^<>]*multistatus[^<>]*>\s*$/i;
 /** Some thousand events with their notes stay far below it. */
 const MAX_ANSWER_BYTES = 50_000_000;
 
@@ -35,14 +37,20 @@ function authorizationOf({ appleId, password }: ICloudLogin): string {
   return `Basic ${pair.toString("base64")}`;
 }
 
-async function sendOnce(url: URL, init: RequestInit): Promise<Response> {
+async function sendOnce(
+  url: URL,
+  init: RequestInit,
+  limit: number,
+): Promise<Response> {
   try {
-    return await fetch(url, {
+    const response = await fetch(url, {
       ...init,
       redirect: "manual",
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
+    return await readWithinLimit(response, limit);
   } catch (cause) {
+    if (cause instanceof ICloudError) throw cause;
     throw new ICloudError(
       "iCloud antwortet nicht — bitte die Internetverbindung prüfen und noch einmal abgleichen",
       502,
@@ -62,8 +70,38 @@ function refuseBadAnswer(response: Response): void {
       `iCloud ist gerade gestört (Status ${response.status}) — bitte später noch einmal abgleichen`,
       502,
     );
-  if (Number(response.headers.get("content-length")) > MAX_ANSWER_BYTES)
-    throw new ICloudError("Die Antwort von iCloud ist zu groß", 502);
+}
+
+/** The answer with its whole body, which is read only up to the limit. */
+async function readWithinLimit(
+  response: Response,
+  limit: number,
+): Promise<Response> {
+  if (!response.body) return response;
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  for await (const part of response.body as AsyncIterable<Uint8Array>) {
+    size += part.length;
+    if (size > limit)
+      throw new ICloudError("Die Antwort von iCloud ist zu groß", 502);
+    parts.push(part);
+  }
+  const { status, statusText, headers } = response;
+  const body = size > 0 ? Buffer.concat(parts) : null;
+  // tsdav reads a cut list as a short one, and events would seem to be gone.
+  if (status === 207 && !END_OF_LIST.test(String(body?.subarray(-200))))
+    throw new ICloudError(
+      "Die Antwort von iCloud ist unvollständig — bitte noch einmal abgleichen",
+      502,
+    );
+  return new Response(body, { status, statusText, headers });
+}
+
+/** For the log, without the address, because it can name an event. */
+function logRefusal(method: string, { ok, status }: Response): void {
+  // 404 and 410 only say that an event is gone.
+  if (!ok && status !== 404 && status !== 410)
+    console.error(`[icloud] ${method} was answered with ${status}`);
 }
 
 /** The address of a redirect, or `null` when the answer is none. */
@@ -77,6 +115,7 @@ function redirectOf(response: Response, from: URL): URL | null {
 export function icloudFetch(
   login: ICloudLogin,
   server: CalendarServer,
+  maxBytes = MAX_ANSWER_BYTES,
 ): typeof fetch {
   return async (input, init = {}) => {
     const headers = new Headers(init.headers);
@@ -88,11 +127,11 @@ export function icloudFetch(
           "iCloud verweist auf eine fremde Adresse. OrgMe hat nichts dorthin gesendet",
           502,
         );
-      const response = await sendOnce(url, { ...init, headers });
-      refuseBadAnswer(response);
+      const response = await sendOnce(url, { ...init, headers }, maxBytes);
       const next = redirectOf(response, url);
+      if (!next) logRefusal(init.method ?? "GET", response);
+      refuseBadAnswer(response);
       if (!next) return response;
-      await response.body?.cancel();
       url = next;
     }
     throw new ICloudError("iCloud leitet zu oft weiter", 502);

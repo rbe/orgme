@@ -46,7 +46,7 @@ export function saysTheSame(entry: SyncedEvent, event: SyncedEvent): boolean {
   );
 }
 
-const isSame = (a: SyncedEvent, b: SyncedEvent) =>
+export const isSame = (a: SyncedEvent, b: SyncedEvent) =>
   saysTheSame(a, b) && a.length === b.length;
 
 function stepWithoutEvent({ base, entry }: SyncedPair): SyncStep {

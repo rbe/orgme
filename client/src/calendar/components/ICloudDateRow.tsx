@@ -28,3 +28,13 @@ export function ICloudDateRow({ date }: { date: ICloudDate }) {
     </div>
   );
 }
+
+/** One line that says that the dates of iCloud are missing. */
+export function ICloudDatesFailed() {
+  const t = useTexts(ICLOUD_TEXTS);
+  return (
+    <p className="icloud-error" role="status">
+      {t("datesFailed")}
+    </p>
+  );
+}

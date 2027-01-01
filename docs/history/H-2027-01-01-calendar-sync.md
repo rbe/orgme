@@ -16,6 +16,8 @@ A button syncs the events of OrgMe with the calendars of iCloud in both directio
 - Question: what does the sync do first? Owner, 2027-01-01: "Both ways in OrgMe". Not chosen: read only, and the food planner first.
 - Question: which calendar? Owner, 2027-01-01: "iCloud (Apple Calendar)".
 - Question: how does OrgMe treat series and invitations? Owner, 2027-01-01: "Show them, change them only at Apple".
+- Question: may four rules in force get an exception for the sync? Owner, 2027-01-01: "A: but can we store the password securely in macOS keychain, retrieving it via `security`- or use another vault like SOPS, age?". The option A was "Yes, change the four rules". The Keychain is the next step, [W-2027-01-01-8wm](../roadmap/W-2027-01-01-8wm.md).
+- rule change: [ADR-0002](../adr/ADR-0002.md), [ADR-0004](../adr/ADR-0004.md), [ADR-0006](../adr/ADR-0006.md), [ADR-0028](../adr/ADR-0028.md): "A" (Yes, change the four rules), 2027-01-01.
 - size: large, because the day file gets two new fields, a new part of the server speaks to a host outside, and the change has more than 20 files.
 - boundary: `server/src/calendar/icloud/` owns the connection, the state, and the sync. It reads and writes entries only through `server/src/journal/eventEntries.ts`, which shares the move of an entry with `PUT /api/entries/:id`. The client only shows the state and starts a sync.
 - plan review: `r-reviewer` read the plan and returned 12 findings, and each one changed the plan. The new ADR now says what happens when an event becomes a series or an invitation, when the state is lost, when an event is gone, moved, or purged, which time zone counts, that a text edit keeps an event an event, that an unknown length changes nothing at iCloud, that a button holds only for the versions on the page, that the password belongs to one data root, and how a place stands in the heading. [ADR-0002](../adr/ADR-0002.md), [ADR-0004](../adr/ADR-0004.md), and [ADR-0006](../adr/ADR-0006.md) name the file outside the data root.
@@ -36,6 +38,7 @@ The day file holds the length and the place of an event, and the calendar, the p
 - Decided: an event in a day file without a time of day counts as one whole day.
 - Check: the sync ran against Radicale 3.9.4, a real CalDAV server on this machine: calendars, new, change, and delete on both sides, and a series. Nothing ran against iCloud, because that needs the login of the owner.
 - Check: the pages were opened in Chromium with invented data, wide and narrow.
+- Check after the review: an event that moved to another calendar and out of the range was found at Radicale by its UID. A sync of 2,000 invented events took 1.4 s at the first time and 0.2 s without a change, without the network.
 - `r-review` runs the gates.
 
 ## Review

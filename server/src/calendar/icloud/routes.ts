@@ -90,8 +90,7 @@ export function createICloudRouter({
   const dataDir = () => getSettings().dataDir;
 
   /** The state and the password. Another Apple ID in the state is no connection. */
-  function connection() {
-    const state = readSyncState(dataDir());
+  function connection(state = readSyncState(dataDir())) {
     const login = state && readLogin(folder, state.id);
     return state && login?.appleId === state.appleId ? { state, login } : null;
   }
@@ -111,7 +110,7 @@ export function createICloudRouter({
 
   function status(): ICloudStatus {
     const state = readSyncState(dataDir());
-    const isConnected = connection() !== null;
+    const isConnected = connection(state) !== null;
     return {
       connected: isConnected,
       appleId: isConnected ? (state?.appleId ?? null) : null,

@@ -24,15 +24,25 @@ type DavResponses = Awaited<ReturnType<typeof propfind>>;
 
 /** How many events one request reads. */
 const READ_BATCH = 100;
+/** One event stands at most at so many addresses of a calendar. */
+const MAX_COPIES = 10;
 /** Matches no event, so iCloud refuses a write without a known version. */
 const NO_VERSION = '""';
 
-function unexpectedAnswer(cause?: unknown): ICloudError {
+function unexpectedAnswer(): ICloudError {
   return new ICloudError(
     "iCloud hat unerwartet geantwortet — bitte später noch einmal abgleichen",
     502,
-    { cause },
   );
+}
+
+/** An error of tsdav quotes the answer, and so the events. It stays out of the log. */
+async function plainFailure<T>(answer: Promise<T>): Promise<T> {
+  try {
+    return await answer;
+  } catch (err) {
+    throw err instanceof ICloudError ? err : unexpectedAnswer();
+  }
 }
 
 /** An XML element of an answer, as tsdav reads it. */
@@ -100,41 +110,45 @@ export function createICloudClient(login: ICloudLogin, server: CalendarServer) {
   const fetch = icloudFetch(login, server);
 
   async function hrefOfProp(url: string, prop: string, name: string) {
-    const responses = await propfind({
-      url,
-      props: { [prop]: {} },
-      depth: "0",
-      fetch,
-    });
+    const responses = await plainFailure(
+      propfind({
+        url,
+        props: { [prop]: {} },
+        depth: "0",
+        fetch,
+      }),
+    );
     return new URL(firstHref(responses, name), url).href;
   }
 
   async function write(method: "PUT" | "DELETE", url: string, init: object) {
     const response = await fetch(url, { method, ...init });
-    await response.body?.cancel();
     return writeResultOf(response);
   }
 
-  /** The address and the version of each event in the time range. */
+  /** The address of each event in the time range. */
   async function eventUrls(calendar: string, from: Date, to: Date) {
     const stamp = (d: Date) =>
       `${d.toISOString().slice(0, 19).replace(/[-:]/g, "")}Z`;
     const range = { start: stamp(from), end: stamp(to) };
-    const events = {
-      _attributes: { name: "VEVENT" },
-      "time-range": { _attributes: range },
-    };
+    return matchingUrls(calendar, { "time-range": { _attributes: range } });
+  }
+
+  async function matchingUrls(calendar: string, condition: object) {
+    const events = { _attributes: { name: "VEVENT" }, ...condition };
     const filter = {
       _attributes: { name: "VCALENDAR" },
       "comp-filter": events,
     };
-    const responses = await calendarQuery({
-      url: calendar,
-      props: { "d:getetag": {} },
-      filters: [{ "comp-filter": filter }],
-      depth: "1",
-      fetch,
-    });
+    const responses = await plainFailure(
+      calendarQuery({
+        url: calendar,
+        props: { "d:getetag": {} },
+        filters: [{ "comp-filter": filter }],
+        depth: "1",
+        fetch,
+      }),
+    );
     // A failed read must not look like an empty calendar.
     if (responses.some((r) => !r.ok)) throw unexpectedAnswer();
     return responses
@@ -143,12 +157,14 @@ export function createICloudClient(login: ICloudLogin, server: CalendarServer) {
   }
 
   async function readBatch(calendar: string, objectUrls: string[]) {
-    const objects = await fetchCalendarObjects({
-      calendar: { url: calendar },
-      objectUrls,
-      urlFilter: () => true,
-      fetch,
-    });
+    const objects = await plainFailure(
+      fetchCalendarObjects({
+        calendar: { url: calendar },
+        objectUrls,
+        urlFilter: () => true,
+        fetch,
+      }),
+    );
     return objects.map(({ url, etag, data }) => ({
       url,
       etag: etag ?? "",
@@ -168,17 +184,19 @@ export function createICloudClient(login: ICloudLogin, server: CalendarServer) {
         "c:calendar-home-set",
         "calendarHomeSet",
       );
-      const responses = await propfind({
-        url: home,
-        props: {
-          "d:displayname": {},
-          "d:resourcetype": {},
-          "d:current-user-privilege-set": {},
-          "c:supported-calendar-component-set": {},
-        },
-        depth: "1",
-        fetch,
-      });
+      const responses = await plainFailure(
+        propfind({
+          url: home,
+          props: {
+            "d:displayname": {},
+            "d:resourcetype": {},
+            "d:current-user-privilege-set": {},
+            "c:supported-calendar-component-set": {},
+          },
+          depth: "1",
+          fetch,
+        }),
+      );
       if (!responses[0]?.ok) throw unexpectedAnswer();
       return responses
         .filter((r) => r.href && r.props && isCalendarOfEvents(r.props))
@@ -200,6 +218,19 @@ export function createICloudClient(login: ICloudLogin, server: CalendarServer) {
       return files;
     },
 
+    /** The addresses in `calendar` of the event with this UID, at any time. */
+    async urlsOfUid(calendar: string, uid: string): Promise<string[]> {
+      const urls = await matchingUrls(calendar, {
+        "prop-filter": {
+          _attributes: { name: "UID" },
+          "text-match": { _attributes: { collation: "i;octet" }, _text: uid },
+        },
+      });
+      // A server that does not know the filter answers with each event.
+      if (urls.length > MAX_COPIES) throw new Error("The search failed");
+      return urls;
+    },
+
     /** One event, or `null` when iCloud says that its address does not exist. */
     async event(url: string): Promise<RemoteFile | null> {
       const response = await fetch(url, {
@@ -207,7 +238,8 @@ export function createICloudClient(login: ICloudLogin, server: CalendarServer) {
       });
       const ics = await response.text();
       if (response.status === 404 || response.status === 410) return null;
-      if (!response.ok) throw unexpectedAnswer();
+      // Only this event fails. The sync names it and goes on.
+      if (!response.ok) throw new Error(`Status ${response.status}`);
       return { url, etag: response.headers.get("etag") ?? "", ics };
     },
 

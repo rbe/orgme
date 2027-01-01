@@ -1,11 +1,10 @@
-import { useId } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   useIsMutating,
   useMutation,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { Btn } from "@rbe/orgme-ui";
 import type {
   ICloudChoice,
   ICloudConflict,
@@ -81,8 +80,10 @@ function Conflict({
   const title =
     (orgme.kind === "event" ? orgme.event.title : icloud?.title) ?? entryId;
   return (
-    <li className="icloud-conflict">
-      <h3 id={heading}>{title}</h3>
+    <li className="icloud-conflict" data-entry={entryId}>
+      <h3 id={heading} tabIndex={-1}>
+        {title}
+      </h3>
       <div className="icloud-versions">
         <section aria-label={t("orgme")}>
           <h4>{t("orgme")}</h4>
@@ -98,17 +99,18 @@ function Conflict({
         </section>
       </div>
       <div className="design-view-actions">
+        {/* Btn of the design package drops the aria attributes. */}
         {(["orgme", "icloud"] as const).map((keep) => (
-          <Btn
+          <button
             key={keep}
-            variant="secondary"
-            size="sm"
-            disabled={busy}
+            type="button"
+            className="ui-btn ui-btn--secondary ui-btn--sm"
+            aria-disabled={busy}
             aria-describedby={heading}
             onClick={() => onKeep({ entryId, version, keep })}
           >
             {t(keep === "orgme" ? "keepOrgMe" : "keepICloud")}
-          </Btn>
+          </button>
         ))}
       </div>
     </li>
@@ -147,33 +149,89 @@ function Problems({ status }: { status: ICloudStatus }) {
   );
 }
 
+/** The conflict after the chosen one that is still open, else the first one. */
+function nextConflict(
+  before: ICloudConflict[],
+  after: ICloudConflict[],
+  chosen: string,
+): string | null {
+  const at = before.findIndex((c) => c.entryId === chosen);
+  const order = [...before.slice(at + 1), ...before.slice(0, at)];
+  const open = new Set(after.map((c) => c.entryId));
+  const next = order.find((c) => open.has(c.entryId)) ?? after[0];
+  return next?.entryId ?? null;
+}
+
+/** Moves the focus after the answer to a conflict choice is on the page. */
+function useFocusAfterChoice(status: ICloudStatus) {
+  const section = useRef<HTMLElement>(null);
+  const [request, setRequest] = useState<{
+    status: ICloudStatus;
+    entryId: string | null;
+  } | null>(null);
+  useEffect(() => {
+    if (!request || request.status !== status) return;
+    const conflicts =
+      section.current?.querySelectorAll<HTMLElement>("[data-entry]");
+    const heading = [...(conflicts ?? [])]
+      .find((el) => el.dataset.entry === request.entryId)
+      ?.querySelector<HTMLElement>("h3");
+    const button = section.current?.querySelector<HTMLElement>(
+      ".icloud-sync-head button",
+    );
+    (heading ?? button)?.focus();
+  }, [request, status]);
+  return { section, setRequest };
+}
+
 function ConnectedSync({ status }: { status: ICloudStatus }) {
   const t = useTexts(ICLOUD_TEXTS);
   const qc = useQueryClient();
   const busy = useIsMutating({ mutationKey: ICLOUD_SYNC_KEY }) > 0;
+  const { section, setRequest } = useFocusAfterChoice(status);
   const sync = useMutation({
     mutationKey: ICLOUD_SYNC_KEY,
     mutationFn: (choices?: ICloudChoice[]) => icloudApi.sync(choices),
     meta: { errorHandledLocally: true },
-    onSuccess: (next) => qc.setQueryData(ICLOUD_STATUS_KEY, next),
+    onSuccess: (next, choices) => {
+      const stored = qc.setQueryData<ICloudStatus>(ICLOUD_STATUS_KEY, next);
+      const chosen = choices?.[0]?.entryId;
+      if (!chosen || !stored) return;
+      const entryId = nextConflict(status.conflicts, stored.conflicts, chosen);
+      setRequest({ status: stored, entryId });
+    },
     // A sync that stops in the middle has changed entries too.
     onSettled: () => {
       for (const queryKey of SYNCED_KEYS)
         void qc.invalidateQueries({ queryKey });
     },
   });
+  // The button stays focusable while busy, so a second click does nothing.
+  function start(choices?: ICloudChoice[]) {
+    if (qc.isMutating({ mutationKey: ICLOUD_SYNC_KEY }) === 0)
+      sync.mutate(choices);
+  }
   return (
-    <section className="icloud-sync" aria-label={t("title")}>
+    <section ref={section} className="icloud-sync" aria-label={t("title")}>
       <div className="icloud-sync-head">
-        <Btn
-          variant="secondary"
-          disabled={busy}
-          onClick={() => sync.mutate(undefined)}
+        <button
+          type="button"
+          className="ui-btn ui-btn--secondary"
+          aria-disabled={busy}
+          onClick={() => start()}
         >
           {t(busy ? "syncing" : "sync")}
-        </Btn>
+        </button>
         <div role="status">
           <LastSync status={status} />
+          {sync.isSuccess && (
+            <p>
+              {t("done", {
+                conflicts: status.conflicts.length,
+                problems: status.problems.length,
+              })}
+            </p>
+          )}
         </div>
       </div>
       {sync.isError && (
@@ -191,7 +249,7 @@ function ConnectedSync({ status }: { status: ICloudStatus }) {
                 key={conflict.entryId}
                 conflict={conflict}
                 busy={busy}
-                onKeep={(choice) => sync.mutate([choice])}
+                onKeep={(choice) => start([choice])}
               />
             ))}
           </ul>

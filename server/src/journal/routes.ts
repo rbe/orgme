@@ -438,6 +438,7 @@ entriesRouter.put("/:id", (req, res) => {
     return res.status(400).json({ error: ONLY_EVENT_HAS_LENGTH });
   settleRepeatRule(e.meta, before, { repeat: repeat ?? undefined }, todayStr());
   saveChangedEntry(settings.dataDir, journal, e, date ?? row.date);
+  store.save();
   if (e.meta.repeat) addDueTasks(todayStr());
   return res.json(entryWithEntities(req.params.id));
 });
@@ -474,6 +475,9 @@ entriesRouter.post("/:id/purge", (req, res) => {
   const filePath = journalPath(settings.dataDir, row.date);
   const journal = readJournalFile(filePath);
   const idx = journal.entries.findIndex((e) => e.meta.id === req.params.id);
+  // First, so a damaged state of the sync keeps the event. No other entry needs it.
+  if (row.type === "event")
+    rememberPurgedEvent(settings.dataDir, req.params.id);
   // Unlike PUT/DELETE/restore this stays lenient on `idx < 0`: purge asks for
   // the row to be gone, and a row whose markdown block already vanished is
   // exactly the ghost the recycle bin needs to be able to clear. 404 here
@@ -483,7 +487,6 @@ entriesRouter.post("/:id/purge", (req, res) => {
     writeJournalFile(filePath, journal);
   }
 
-  rememberPurgedEvent(settings.dataDir, req.params.id);
   indexJournalFile(filePath);
   store.purgeEntry(req.params.id);
   store.save();

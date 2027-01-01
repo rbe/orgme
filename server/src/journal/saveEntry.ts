@@ -1,6 +1,5 @@
 /** Writes a changed entry back, into the day file of its date. */
 
-import { getStore } from "../core/store.ts";
 import { journalPath, refsUsedBy } from "./dayFile.ts";
 import { indexJournalFile } from "./indexer.ts";
 import {
@@ -36,5 +35,4 @@ export function saveChangedEntry(
   writeJournalFile(oldFilePath, journal);
   indexJournalFile(oldFilePath);
   if (newFilePath !== oldFilePath) indexJournalFile(newFilePath);
-  getStore().save();
 }

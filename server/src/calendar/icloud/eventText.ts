@@ -5,7 +5,7 @@
 
 import type { SyncedEvent } from "../../../../shared/src/calendar/icloudTypes.ts";
 
-const MARKER_RE = /^event:\s*/i;
+const MARKER_RE = /^(?:event:\s*)+/i;
 const NO_TITLE = "Ohne Titel";
 
 type EventText = Pick<SyncedEvent, "title" | "notes">;

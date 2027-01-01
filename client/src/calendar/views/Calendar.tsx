@@ -14,7 +14,10 @@ import {
   todayStr,
 } from "../../../../shared/src/journal/journalDates.ts";
 import type { ICloudDate } from "../../../../shared/src/calendar/icloudTypes.ts";
-import { ICloudDateRow } from "../components/ICloudDateRow.tsx";
+import {
+  ICloudDateRow,
+  ICloudDatesFailed,
+} from "../components/ICloudDateRow.tsx";
 import { ICloudSync } from "../components/ICloudSync.tsx";
 import { MonthGrid } from "../components/MonthGrid.tsx";
 import { DAY_TEXTS } from "../lib/dayTexts.ts";
@@ -75,10 +78,12 @@ function MonthSwitch({
 function DayEntries({
   day,
   dates,
+  datesArrived,
   isLoading,
 }: {
   day: CalendarDay;
   dates: ICloudDate[];
+  datesArrived: boolean;
   isLoading: boolean;
 }) {
   const t = useTexts(DAY_TEXTS);
@@ -90,7 +95,7 @@ function DayEntries({
       {isLoading ? (
         <p role="status">{t("loading")}</p>
       ) : day.entries.length === 0 && dates.length === 0 ? (
-        <EmptyState>{t("nothingHere")}</EmptyState>
+        datesArrived && <EmptyState>{t("nothingHere")}</EmptyState>
       ) : (
         <>
           {dates.map((d, i) => (
@@ -115,13 +120,19 @@ function CalendarPage() {
   });
 
   const keys = monthDates(month);
-  const dates = useICloudDates(keys[0], keys[keys.length - 1]);
+  const icloud = useICloudDates(keys[0], keys[keys.length - 1]);
+  const { dates } = icloud;
   const days = keys.map((date) => calendarDay(date, data ?? [], dates));
   const today = todayStr();
   const shown =
     days.find((d) => d.date === selected) ??
     days.find((d) => d.date === today) ??
     days[0];
+
+  function reload() {
+    void refetch();
+    void icloud.refetch();
+  }
 
   function showMonth(next: string) {
     setMonth(next);
@@ -133,8 +144,9 @@ function CalendarPage() {
       <PageHead title={t("calendar")} />
       <ICloudSync />
       <MonthSwitch month={month} onChange={showMonth} />
+      {icloud.failed && <ICloudDatesFailed />}
       {isError && !data ? (
-        <ErrorState retryLabel={t("reload")} onRetry={() => void refetch()}>
+        <ErrorState retryLabel={t("reload")} onRetry={reload}>
           {t("failed")}
         </ErrorState>
       ) : (
@@ -147,6 +159,7 @@ function CalendarPage() {
           <DayEntries
             day={shown}
             dates={datesOn(shown.date, dates)}
+            datesArrived={icloud.arrived}
             isLoading={!data}
           />
         </div>

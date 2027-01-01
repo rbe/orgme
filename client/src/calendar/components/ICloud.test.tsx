@@ -146,6 +146,7 @@ describe("the connection", () => {
     fireEvent.change(password, { target: { value: "abcd-efgh" } });
     press("Verbinden");
     await screen.findByText("Verbunden als kim@example.org");
+    expect(screen.getByText(/icloud\.com/)).toBeTruthy();
     expect(calls.find((c) => c.method === "PUT")?.body).toEqual({
       appleId: "kim@example.org",
       password: "abcd-efgh",
@@ -244,6 +245,10 @@ describe("a sync", () => {
     const calls = stubServer(CONFLICTS);
     show(<Calendar />);
     await screen.findByRole("button", { name: button });
+    const id = screen
+      .getByRole("button", { name: button })
+      .getAttribute("aria-describedby")!;
+    expect(document.getElementById(id)?.textContent).toBe("Zahnarzt");
     press(button);
     await waitFor(() => expect(syncs(calls)).toHaveLength(1));
     expect(syncs(calls)[0].body).toEqual({
@@ -271,12 +276,78 @@ describe("a sync", () => {
     const running = await screen.findByRole("button", {
       name: "Abgleich läuft",
     });
-    expect((running as HTMLButtonElement).disabled).toBe(true);
+    expect(running.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(running);
+    expect(syncs(calls)).toHaveLength(1);
     fail();
     expect((await screen.findByRole("alert")).textContent).toBe(
       "iCloud antwortet nicht",
     );
     expect(syncs(calls)[0].body).toEqual({});
+  });
+});
+
+describe("after a sync", () => {
+  const conflict = (entryId: string, title: string) => ({
+    entryId,
+    version: "v1",
+    orgme: { kind: "event" as const, event: { ...EVENT, title } },
+    icloud: null,
+  });
+  const TWO = [conflict("e1", "Zahnarzt"), conflict("e2", "Elternabend")];
+
+  /** Each sync resolves the first open conflict. */
+  async function showTwo() {
+    let open = TWO;
+    stubServer({ ...ON, conflicts: TWO }, [], {
+      "POST /api/calendar/icloud/sync": () => {
+        open = open.slice(1);
+        return Response.json({ ...ON, conflicts: open });
+      },
+      "GET /api/calendar/icloud": () =>
+        Response.json({ ...ON, conflicts: open }),
+    });
+    show(<Calendar />);
+    await screen.findByRole("heading", { name: "Zahnarzt" });
+  }
+
+  const keepFirst = () =>
+    fireEvent.click(
+      screen.getAllByRole("button", { name: "OrgMe-Fassung behalten" })[0],
+    );
+
+  it("focuses the next conflict, then „Abgleichen“, and says the result", async () => {
+    await showTwo();
+    keepFirst();
+    await waitFor(() =>
+      expect(document.activeElement?.textContent).toBe("Elternabend"),
+    );
+    expect(screen.getByText(/^Abgleich beendet. Konflikte: 1\./)).toBeTruthy();
+    keepFirst();
+    await waitFor(() =>
+      expect(document.activeElement?.textContent).toBe("Abgleichen"),
+    );
+    const result = screen.getByText(/^Abgleich beendet. Konflikte: 0\./);
+    expect(result.closest("[role=status]")).toBeTruthy();
+  });
+});
+
+describe("before the dates arrived", () => {
+  it.each([
+    ["Heute", <Today />, /Nichts für heute/],
+    ["Kalender", <Calendar />, "Nichts hier."],
+  ])("does not say that nothing is there: %s", async (_page, view, text) => {
+    const calls = stubServer(OFF);
+    const answer = fetch;
+    vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) =>
+      String(input).includes("/dates?")
+        ? new Promise<Response>(() => {})
+        : answer(input, init),
+    );
+    show(view);
+    await waitFor(() => expect(calls.length).toBeGreaterThan(0));
+    await new Promise((r) => setTimeout(r, 30));
+    expect(screen.queryByText(text)).toBeNull();
   });
 });
 
@@ -330,6 +401,11 @@ describe("the dates that OrgMe only shows", () => {
         () => Response.json({ error: "kaputt" }, { status: 500 }),
     });
     show(<Today />);
-    expect(await screen.findByText(/Nichts für heute/)).toBeTruthy();
+    expect(
+      await screen.findByText(
+        "Die Termine von iCloud konnten nicht gelesen werden.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Nichts für heute/)).toBeNull();
   });
 });

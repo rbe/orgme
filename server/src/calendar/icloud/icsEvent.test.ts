@@ -127,6 +127,37 @@ describe("writing an event", () => {
     expect(single(changed)).toEqual({ ...after, length: "120m" });
   });
 
+  it("keeps an event without a length as short as it was", () => {
+    const ics = calendar(
+      ...vevent("DTSTART:20270310T090000Z", "DTEND:20270310T090000Z"),
+    );
+    const before = single(ics);
+    expect(before.length).toBeNull();
+    const after = { ...before, time: "15:00" };
+    expect(single(changedEventIcs(ics, before, after, ZONE))).toEqual(after);
+  });
+
+  it("gives whole days that got a time one hour", () => {
+    const days = event({ time: "00:00", length: "2d" });
+    const ics = newEventIcs("u1", days, ZONE);
+    const after = event({ time: "15:00", length: null });
+    expect(single(changedEventIcs(ics, days, after, ZONE))).toEqual(
+      event({ time: "15:00" }),
+    );
+  });
+
+  it("keeps the instant when a zone has no rules", () => {
+    const ics = calendar(
+      ...vevent(
+        "DTSTART;TZID=America/New_York:20270310T040000",
+        "DTEND;TZID=America/New_York:20270310T050000",
+      ),
+    );
+    const after = event({ time: "12:00" });
+    const changed = changedEventIcs(ics, single(ics), after, ZONE);
+    expect(changed).toContain("DTSTART:20270310T110000Z");
+  });
+
   it("changes a timed event to whole days and back", () => {
     const timed = newEventIcs("u1", event(), ZONE);
     const days = event({ time: "00:00", length: "2d" });

@@ -35,6 +35,11 @@ export class FakeCalendarServer {
   readonly requests: string[] = [];
   /** Runs before a write, as a change from a phone in between. */
   beforeWrite: (path: string) => void = () => {};
+  /** Runs when a request arrives, before its answer. */
+  onRequest: (method: string, path: string) => Promise<void> | void = () => {};
+  onReport: (body: string) => void = () => {};
+  /** The body of each REPORT answer, when a test needs a broken one. */
+  brokenReport: string | null = null;
   /** The status for a request, instead of the normal answer. */
   failWith: (method: string, path: string) => number | null = () => null;
   private readonly http = http.createServer((req, res) =>
@@ -72,9 +77,14 @@ export class FakeCalendarServer {
     const wanted = Buffer.from(`${appleId}:${password}`).toString("base64");
     if (req.headers.authorization !== `Basic ${wanted}`)
       return res.writeHead(401).end();
+    await this.onRequest(method, path);
     const failure = this.failWith(method, path);
     if (failure) return res.writeHead(failure).end();
     if (method === "PROPFIND") return this.sendXml(res, this.findProps(path));
+    if (method === "REPORT" && this.brokenReport) {
+      res.writeHead(207, { "content-type": "application/xml" });
+      return res.end(this.brokenReport);
+    }
     if (method === "REPORT") return this.sendXml(res, this.report(path, body));
     if (method === "GET") return this.sendEvent(res, path);
     return this.write(req, res, body);
@@ -111,12 +121,15 @@ export class FakeCalendarServer {
   }
 
   private report(path: string, body: string): string {
+    this.onReport(body);
     const isMultiget = body.includes("calendar-multiget");
+    const uid = /<[^>]*text-match[^>]*>([^<]*)</.exec(body)?.[1];
     return [...this.events]
-      .filter(([url, { isOutside }]) =>
+      .filter(([url, { ics, isOutside }]) =>
         isMultiget
           ? body.includes(`>${url}<`)
-          : url.startsWith(path) && !isOutside,
+          : url.startsWith(path) &&
+            (uid ? ics.includes(`UID:${uid}\r\n`) : !isOutside),
       )
       .map(([url, { ics, version }]) =>
         answerFor(

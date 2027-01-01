@@ -119,12 +119,12 @@ endif
 API_PORT ?= 8765
 API_HOST_PORT ?= 8765
 PREVIEW_PORT ?= 4173
-# SETTINGS_DIR holds the login of iCloud, outside the data root
+# SETTINGS_PATH holds the login of iCloud, outside the data root
 # (ADR-2027-01-01-rs6). The label z is shared, because each container of OrgMe
 # mounts it. --tz=local: see RUN_ARGS.
-SETTINGS_DIR ?= $${XDG_CONFIG_HOME:-$$HOME/.config}/orgme
-SETTINGS_MOUNT = -e ORGME_SETTINGS_DIR=/settings -v "$(SETTINGS_DIR):/settings:z"
-SETTINGS_PREPARE = mkdir -p "$(SETTINGS_DIR)" && chmod 700 "$(SETTINGS_DIR)"
+SETTINGS_PATH = $${ORGME_SETTINGS_DIR:-$${XDG_CONFIG_HOME:-$$HOME/.config}/orgme}
+SETTINGS_MOUNT = -e ORGME_SETTINGS_DIR=/settings -v "$(SETTINGS_PATH):/settings:z"
+SETTINGS_PREPARE = mkdir -p "$(SETTINGS_PATH)" && chmod 700 "$(SETTINGS_PATH)"
 DEV_DATA_ARGS = --tz=local -e ORGME_HOST=0.0.0.0 -v "$(DATA_PATH)":/data:Z -e $(DATA_ENV)=/data $(SETTINGS_MOUNT)
 # make dev is the shared target dev of r-node (node.mk). It runs the API and
 # Vite in one container and publishes DEV_PORT and the API port.
@@ -262,7 +262,7 @@ POD_MEMBER_ARGS = --tz=local -e $(SUBSYSTEM_DATA_ENV)=/data "$$@"
 # and the subsystems) are not part of the launcher: only make run starts them.
 INSTALL_LAUNCHER = 1
 LAUNCH_DATA = -e $(DATA_ENV)=/app/data -v "$$(d=$${$(DATA_ENV):-$$HOME/Documents/OrgMe}; mkdir -p "$$d"; printf '%s' "$$d"):/app/data:Z"
-LAUNCH_SETTINGS = -e ORGME_SETTINGS_DIR=/settings -v "$$(d=$(SETTINGS_DIR); mkdir -p "$$d"; chmod 700 "$$d"; printf '%s' "$$d"):/settings:z"
+LAUNCH_SETTINGS = -e ORGME_SETTINGS_DIR=/settings -v "$$(d=$(SETTINGS_PATH); mkdir -p "$$d"; chmod 700 "$$d"; printf '%s' "$$d"):/settings:z"
 # The launcher prints the sign-in link first. An older image has no such program and
 # needs no sign-in, so the launcher goes on. $$image is a variable of its script.
 LAUNCH_PREPARE = podman run --rm --quiet --entrypoint node $(LAUNCH_DATA) "$$image" dist/sign-in-link.cjs "$(SIGN_IN_ADDRESS)" || printf "%s\n" "$(NAME): no sign-in link. Print one with make sign-in when OrgMe runs." >&2

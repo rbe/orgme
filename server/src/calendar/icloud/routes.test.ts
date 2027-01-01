@@ -5,6 +5,7 @@ import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
+import { inspect } from "node:util";
 import express from "express";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
@@ -196,6 +197,8 @@ describe("the connection to iCloud", () => {
     const { body } = await icloud("DELETE", "/login");
     expect(body.connected).toBe(false);
     expect(fs.readdirSync(folder)).toEqual([]);
+    const copy = path.join(root, "data/calendar/icloud-dates.json");
+    expect(fs.readFileSync(copy, "utf8")).toBe("[]");
     expect(await entries()).toHaveLength(1);
     expect((await icloud("POST", "/sync")).status).toBe(409);
   });
@@ -440,6 +443,202 @@ describe("an event of OrgMe", () => {
     expect(conflicts).toEqual([]);
     expect(fake.events.size).toBe(1);
     expect((await entries()).map(({ id }) => id)).toEqual([entry.id]);
+  });
+});
+
+describe("a sync that must not lose or double an event", () => {
+  const dayFile = (date: string) =>
+    path.join(root, "data/journal", date.slice(0, 4), `${date}.md`);
+  const state = () => path.join(root, "data/calendar/icloud.json");
+  const purge = async (id: string) => {
+    await call("DELETE", `/api/entries/${id}`);
+    await call("POST", `/api/entries/${id}/purge`);
+  };
+
+  it("does not write into the file of another day when a head is wrong", async () => {
+    await syncedEvent();
+    const next = addDaysToKey(DAY, 1);
+    await addEvent("Notiz am Folgetag", { date: next, type: "note" });
+    const other = fs.readFileSync(dayFile(next), "utf8");
+    const text = fs.readFileSync(dayFile(DAY), "utf8");
+    fs.writeFileSync(dayFile(DAY), text.replaceAll(DAY, next));
+    fake.put(`${PRIVATE}a.ics`, ics("Zahnarzt neu"));
+    const { problems } = await sync();
+    expect(problems).toEqual([{ code: "failed", name: "Zahnarzt neu" }]);
+    expect(fs.readFileSync(dayFile(next), "utf8")).toBe(other);
+  });
+
+  it("deletes an event at iCloud that the owner purged while the sync reads", async () => {
+    const entry = await syncedEvent();
+    fake.onRequest = async (method) => {
+      if (method !== "REPORT") return;
+      fake.onRequest = () => {};
+      await purge(entry.id);
+    };
+    await sync();
+    expect(remoteText()).toBeUndefined();
+    expect(await entries()).toEqual([]);
+  });
+
+  it("deletes an event at iCloud that the owner purged while it was sent", async () => {
+    await connect();
+    const entry = await addEvent("Kino");
+    fake.onRequest = async (method) => {
+      if (method !== "PUT") return;
+      fake.onRequest = () => {};
+      await purge(entry.id);
+    };
+    await sync();
+    await sync();
+    expect(fake.events.size).toBe(0);
+    expect(await entries()).toEqual([]);
+  });
+
+  it("finds an event that moved to another calendar and out of the range", async () => {
+    const entry = await syncedEvent();
+    fake.calendars.set("arbeit", { canWrite: true });
+    await connect();
+    fake.events.delete(`${PRIVATE}a.ics`);
+    const far = addDaysToKey(TODAY, 400);
+    fake.put("/home/arbeit/b.ics", ics("Zahnarzt", far), { isOutside: true });
+    await sync();
+    expect(await entries()).toEqual([
+      expect.objectContaining({ id: entry.id, date: far }),
+    ]);
+  });
+
+  it("makes no second event without its state, also after a move", async () => {
+    const entry = await syncedEvent();
+    fake.calendars.set("arbeit", { canWrite: true });
+    await connect();
+    const text = remoteText()!;
+    fake.events.delete(`${PRIVATE}a.ics`);
+    fake.put("/home/arbeit/b.ics", text);
+    await sync();
+    fs.rmSync(state());
+    await connect();
+    await sync();
+    expect((await entries()).map(({ id }) => id)).toEqual([entry.id]);
+    expect(fake.events.size).toBe(1);
+  });
+
+  it("keeps two events with the same UID apart", async () => {
+    fake.calendars.set("arbeit", { canWrite: true });
+    fake.put(`${PRIVATE}a.ics`, ics("Zahnarzt"));
+    fake.put("/home/arbeit/b.ics", ics("Zahnarzt"));
+    await connect();
+    await sync();
+    expect(await entries()).toHaveLength(2);
+    expect((await sync()).lastCounts).toEqual({ toOrgMe: 0, toICloud: 0 });
+  });
+
+  it("purges a note with a damaged state, and keeps an event", async () => {
+    const event = await syncedEvent();
+    const note = await addEvent("Notiz", { type: "note" });
+    fs.writeFileSync(state(), "{ broken");
+    await purge(note.id);
+    await purge(event.id);
+    const notes = await call<Entry[]>("GET", "/api/entries?deleted=1");
+    expect(notes.body.map(({ id }) => id)).toEqual([event.id]);
+    expect(fs.readFileSync(dayFile(DAY), "utf8")).toContain(event.id);
+  });
+
+  it("sends whole days that got a time of day, once", async () => {
+    await connect();
+    const entry = await addEvent("Urlaub", { time: undefined });
+    expect(entry.duration).toBe("1d");
+    await sync();
+    await change(entry.id, { time: "15:00", duration: "" });
+    expect((await sync()).lastCounts.toICloud).toBe(1);
+    expect(remoteText(`${entry.id}.ics`)).toMatch(/DTSTART[^\r\n]*T\d{6}/);
+    expect((await sync()).lastCounts.toICloud).toBe(0);
+  });
+
+  it("makes a restored entry a new event", async () => {
+    const entry = await syncedEvent();
+    await call("DELETE", `/api/entries/${entry.id}`);
+    await sync();
+    expect(fake.events.size).toBe(0);
+    await call("POST", `/api/entries/${entry.id}/restore`);
+    await sync();
+    expect(remoteText(`${entry.id}.ics`)).toContain("SUMMARY:Zahnarzt");
+  });
+
+  it("leaves the events of a calendar that is not selected any more", async () => {
+    await syncedEvent();
+    await icloud("PUT", "/calendars", { selected: [], target: null });
+    fake.events.delete(`${PRIVATE}a.ics`);
+    await sync();
+    expect(await entries()).toHaveLength(1);
+  });
+
+  it("names a selected calendar that is gone", async () => {
+    await syncedEvent();
+    fake.calendars.delete("privat");
+    const { problems } = await sync();
+    expect(problems).toEqual([{ code: "calendar-missing", name: "privat" }]);
+    expect(await entries()).toHaveLength(1);
+  });
+
+  it("ends a series without any date, and names it", async () => {
+    await connect();
+    const never = "RRULE:FREQ=DAILY;BYMONTH=2;BYMONTHDAY=30";
+    fake.put(`${PRIVATE}s.ics`, ics("Nie", DAY, [never]));
+    fake.put(`${PRIVATE}a.ics`, ics("Zahnarzt"));
+    const { problems } = await sync();
+    expect(problems.map(({ code }) => code)).toEqual(["unreadable"]);
+    expect(await entries()).toHaveLength(1);
+  });
+
+  it("goes on when iCloud refuses one event, and names it", async () => {
+    await syncedEvent();
+    fake.put(`${PRIVATE}a.ics`, ics("Zahnarzt"), { isOutside: true });
+    fake.put(`${PRIVATE}b.ics`, ics("Friseur"));
+    fake.failWith = (method) => (method === "GET" ? 403 : null);
+    const { problems } = await sync();
+    expect(problems).toEqual([{ code: "failed", name: "Zahnarzt" }]);
+    expect(await entries()).toHaveLength(2);
+  });
+
+  it("keeps the events of a broken answer out of the log", async () => {
+    await connect();
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    fake.brokenReport = "<d:multistatus><geheimer Termin";
+    const { status } = await icloud("POST", "/sync");
+    const lines = log.mock.calls.flat().map((part) => inspect(part));
+    log.mockRestore();
+    expect(status).toBe(502);
+    expect(lines.join("\n")).not.toContain("geheimer Termin");
+  });
+
+  it("keeps the password of a damaged login file out of the log", async () => {
+    await connect();
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const file = path.join(folder, fs.readdirSync(folder)[0]);
+    fs.writeFileSync(file, `{"password":${FAKE_LOGIN.password}}`);
+    const { status } = await icloud("GET");
+    const lines = log.mock.calls.flat().map((part) => inspect(part));
+    log.mockRestore();
+    expect(status).toBe(500);
+    expect(lines.join("\n")).not.toContain(FAKE_LOGIN.password.slice(0, 4));
+  });
+
+  it("keeps the zone of the first connection", async () => {
+    await connect();
+    const other = { ...FAKE_LOGIN, zone: "America/New_York" };
+    expect((await icloud("PUT", "/login", other)).body.zone).toBe(ZONE);
+  });
+
+  it("covers 30 days back and 365 days ahead", async () => {
+    await connect();
+    const queries: string[] = [];
+    fake.onReport = (body) => queries.push(body);
+    await sync();
+    const compact = (days: number) => stamp(addDaysToKey(TODAY, days - 1));
+    expect(queries[0]).toMatch(
+      new RegExp(`start="${compact(-30)}T2[23]0000Z"`),
+    );
+    expect(queries[0]).toMatch(new RegExp(`end="${compact(366)}T2[23]0000Z"`));
   });
 });
 

@@ -29,6 +29,14 @@ export type EventEntry =
   | { kind: "deleted" }
   | { kind: "missing" };
 
+/** The head of a day file names another day than the name of the file. */
+class DayFileDateError extends Error {
+  constructor() {
+    super("The date in the head of a day file is not the date of its name");
+    this.name = "DayFileDateError";
+  }
+}
+
 interface FoundEntry {
   journal: ParsedJournal;
   entry: ParsedJournalEntry;
@@ -38,6 +46,9 @@ function findEntry(id: string): FoundEntry | null {
   const row = getStore().getEntry(id);
   if (!row) return null;
   const journal = readJournalFile(row.file_path);
+  // A write goes to the file of this date, which would be another file.
+  if (row.file_path !== journalPath(getSettings().dataDir, journal.date))
+    throw new DayFileDateError();
   const entry = journal.entries.find(({ meta }) => meta.id === id);
   return entry ? { journal, entry } : null;
 }
@@ -92,7 +103,6 @@ function addEventEntry(
   const file = journalPath(getSettings().dataDir, event.date);
   upsertJournalEntry(file, event.date, entry, refsOfText(entry));
   indexJournalFile(file);
-  getStore().save();
 }
 
 /**

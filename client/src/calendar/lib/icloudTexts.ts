@@ -15,7 +15,7 @@ const DE = {
     "Das Passwort wird auf account.apple.com erzeugt. Es ist nicht das normale Apple-Passwort.",
   passwordLink: "account.apple.com öffnen",
   sendHint:
-    "Titel, Notizen und Zeit der Termine gehen erst nach einem Druck auf „Abgleichen“ an iCloud.",
+    "Titel, Notizen und Zeit der Termine gehen erst nach einem Druck auf „Abgleichen“ an iCloud (icloud.com).",
   connectedAs: "Verbunden als {appleId}",
   zone: "Zeitzone: {zone}",
   calendars: "Kalender, die ein Abgleich liest",
@@ -31,6 +31,7 @@ const DE = {
   neverSynced: "Noch nicht abgeglichen.",
   counts: "Geändert in OrgMe: {toOrgMe}. Geändert bei iCloud: {toICloud}.",
   problems: "Nicht abgeglichen",
+  done: "Abgleich beendet. Konflikte: {conflicts}. Nicht abgeglichen: {problems}.",
   refused: "iCloud erlaubt die Änderung nicht: {name}",
   changedMeanwhile:
     "iCloud hat den Termin während des Abgleichs geändert: {name}",
@@ -51,6 +52,7 @@ const DE = {
   unknown: "Länge: unbekannt",
   keepOrgMe: "OrgMe-Fassung behalten",
   keepICloud: "iCloud-Fassung behalten",
+  datesFailed: "Die Termine von iCloud konnten nicht gelesen werden.",
   series: "Serie, wird in Apple Kalender geändert.",
   invitation: "Einladung, wird in Apple Kalender geändert.",
   calendarOnly:
@@ -74,7 +76,7 @@ export const ICLOUD_TEXTS: Texts<ICloudText> = {
       "You create the password at account.apple.com. It is not your normal Apple password.",
     passwordLink: "Open account.apple.com",
     sendHint:
-      "Title, notes, and time of events go to iCloud only after you press “Sync”.",
+      "Title, notes, and time of events go to iCloud (icloud.com) only after you press “Sync”.",
     connectedAs: "Connected as {appleId}",
     zone: "Time zone: {zone}",
     calendars: "Calendars that a sync reads",
@@ -90,6 +92,7 @@ export const ICLOUD_TEXTS: Texts<ICloudText> = {
     neverSynced: "Not synced yet.",
     counts: "Changed in OrgMe: {toOrgMe}. Changed at iCloud: {toICloud}.",
     problems: "Not synced",
+    done: "Sync finished. Conflicts: {conflicts}. Not synced: {problems}.",
     refused: "iCloud does not allow the change: {name}",
     changedMeanwhile: "iCloud changed the event during the sync: {name}",
     calendarMissing: "The selected calendar is gone: {name}",
@@ -109,6 +112,7 @@ export const ICLOUD_TEXTS: Texts<ICloudText> = {
     unknown: "Length: unknown",
     keepOrgMe: "Keep the OrgMe version",
     keepICloud: "Keep the iCloud version",
+    datesFailed: "The dates from iCloud could not be read.",
     series: "Series, change it in Apple Calendar.",
     invitation: "Invitation, change it in Apple Calendar.",
     calendarOnly: "This calendar is only shown, change it in Apple Calendar.",
