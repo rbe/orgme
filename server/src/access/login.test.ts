@@ -122,7 +122,7 @@ describe("the sign-in at the login service", () => {
       "/.//example.org",
       "/.//127.0.0.1//example.org",
       "/%2e//example.org",
-      `/${"a".repeat(1000)}`,
+      `/${"a".repeat(200)}`,
     ])
       expect((await signIn(to)).back.headers.location).toBe("/");
     expect((await signIn("/login?to=/login")).back.headers.location).toBe("/");
@@ -161,7 +161,7 @@ describe("the sign-in at the login service", () => {
     expect(await Promise.all(pages)).toEqual(["/today", "/notes"]);
   });
 
-  it("keeps only the five newest sign-ins that are not finished", async () => {
+  it("keeps only the three newest sign-ins that are not finished", async () => {
     const open = [1, 2, 3, 4, 5, 6].map(
       (n) => `__Host-orgme-login-step-${n}=x`,
     );
@@ -172,6 +172,8 @@ describe("the sign-in at the login service", () => {
     expect(cleared).toEqual([
       "__Host-orgme-login-step-1",
       "__Host-orgme-login-step-2",
+      "__Host-orgme-login-step-3",
+      "__Host-orgme-login-step-4",
     ]);
   });
 

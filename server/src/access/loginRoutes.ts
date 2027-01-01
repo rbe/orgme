@@ -24,8 +24,8 @@ const stepCookie = (state: string) =>
   `${STEP_COOKIE}${createHash("sha256").update(state).digest("hex").slice(0, 8)}`;
 
 /** A foreign page can open `/login` again and again, and a browser with too many cookies is refused. */
-const MAX_OPEN_STEPS = 5;
-const MAX_PAGE_LENGTH = 1000;
+const MAX_OPEN_STEPS = 3;
+const MAX_PAGE_LENGTH = 200;
 
 const STEP_LIFETIME_MS = 60 * 60 * 1000;
 const TOKEN_LIFETIME_MS = 90 * 24 * 60 * 60 * 1000;
