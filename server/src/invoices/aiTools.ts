@@ -110,7 +110,7 @@ const changeArgs = z.object({
   buyer: z.object(buyerFields).partial().optional(),
 });
 
-/** The way back to a PDF, because a model otherwise tries a document tool of odisee26. */
+/** The way back to a PDF, because a model otherwise tries a document tool of odisee. */
 const MAKE_PDF_LATER =
   "Tell the user the problem. When it is solved, call change_invoice_draft with only this number to make the PDF.";
 
@@ -245,7 +245,7 @@ export function createInvoiceTools(dataRoot: string, store: SettingStore) {
 }
 
 /**
- * Why a tool of odisee26 may not use `args`, or `null`. A document from the
+ * Why a tool of odisee may not use `args`, or `null`. A document from the
  * invoice template of a seller looks like an invoice, but it has no number and
  * is in no list, so the model has to take the invoice tool (owner report,
  * 2026-12-31).
@@ -255,8 +255,7 @@ export function refusedInvoiceTemplate(
   args: Record<string, unknown>,
   subsystemTools: readonly SubsystemTool[],
 ): string | null {
-  if (entry.name !== "odisee26" || !besideErechnung(subsystemTools))
-    return null;
+  if (entry.name !== "odisee" || !besideErechnung(subsystemTools)) return null;
   const isInvoiceTemplate = readSellers(orgMeSettings()).some(
     (seller) => seller.template === args.name,
   );

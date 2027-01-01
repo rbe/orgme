@@ -8,24 +8,24 @@ import { SubsystemPage } from "./SubsystemPage.tsx";
 import type { SubsystemList } from "../../core/lib/api.ts";
 import { NO_AI_SET_UP } from "../../ai/testing/aiStates.ts";
 
-// ADR-0026 decision 7: OrgMe builds in the UI package of rbe/ernaehrung. Its
+// ADR-0026 decision 7: OrgMe builds in the UI package of rbe/foodie. Its
 // group shows in the bar, and the diary page calls the diary API only
 // through the forwarding route of the OrgMe server.
 
 const SETTINGS = { meName: "Ich", meId: "me" };
-const DIARY_API = "/api/subsystems/ernaehrung/api/tagebuch";
-const PLANNER_API = "/api/subsystems/ernaehrung/api/planer";
+const DIARY_API = "/api/subsystems/foodie/api/tagebuch";
+const PLANNER_API = "/api/subsystems/foodie/api/planer";
 // The pages of the planner read the query from the address of the window.
-const SUGGEST = "/subsystems/ernaehrung/vorschlaege";
+const SUGGEST = "/subsystems/foodie/vorschlaege";
 const DAY = "?date=2026-09-14&flatId=flat-1";
 const NO_AI = "Für den Essensplaner ist noch keine KI eingerichtet.";
-const START_HINT = "Im Repository rbe/ernaehrung mit „make run“ starten.";
+const START_HINT = "Im Repository rbe/foodie mit „make run“ starten.";
 
-function ernaehrung(state: "started" | "not-started"): SubsystemList {
+function foodie(state: "started" | "not-started"): SubsystemList {
   return {
     subsystems: [
       {
-        name: "ernaehrung",
+        name: "foodie",
         state,
         version: state === "started" ? "1.1.0" : null,
         detail: null,
@@ -97,19 +97,19 @@ afterEach(() => {
   window.history.pushState({}, "", "/");
 });
 
-describe("ernaehrung UI package in OrgMe", () => {
+describe("foodie UI package in OrgMe", () => {
   it("shows the group of the UI package in the bar", async () => {
-    stubApi(ernaehrung("started"));
+    stubApi(foodie("started"));
     renderShell("/today");
-    const group = await screen.findByRole("group", { name: "Ernährung" });
-    const link = screen.getByRole("link", { name: "Ernährung: Tagebuch" });
+    const group = await screen.findByRole("group", { name: "Foodie" });
+    const link = screen.getByRole("link", { name: "Foodie: Tagebuch" });
     expect(group.contains(link)).toBe(true);
-    expect(link.getAttribute("href")).toBe("/subsystems/ernaehrung/");
+    expect(link.getAttribute("href")).toBe("/subsystems/foodie/");
   });
 
-  it("shows the diary of a started ernaehrung through the forwarding route", async () => {
-    const fetchMock = stubApi(ernaehrung("started"));
-    renderShell("/subsystems/ernaehrung");
+  it("shows the diary of a started foodie through the forwarding route", async () => {
+    const fetchMock = stubApi(foodie("started"));
+    renderShell("/subsystems/foodie");
     expect(await screen.findByRole("tab", { name: "Verlauf" })).toBeTruthy();
     await vi.waitFor(() =>
       expect(fetchMock.mock.calls.map(([u]) => String(u))).toContain(DIARY_API),
@@ -119,9 +119,9 @@ describe("ernaehrung UI package in OrgMe", () => {
     ).toBe(false);
   });
 
-  it("shows the status page with how to start an ernaehrung that does not answer", async () => {
-    const fetchMock = stubApi(ernaehrung("not-started"));
-    renderShell("/subsystems/ernaehrung");
+  it("shows the status page with how to start a foodie that does not answer", async () => {
+    const fetchMock = stubApi(foodie("not-started"));
+    renderShell("/subsystems/foodie");
     expect(await screen.findByText(START_HINT)).toBeTruthy();
     expect(fetchMock.mock.calls.map(([u]) => String(u))).not.toContain(
       DIARY_API,
@@ -129,15 +129,15 @@ describe("ernaehrung UI package in OrgMe", () => {
   });
 
   it("names the light theme, so a dark system does not change the page", async () => {
-    stubApi(ernaehrung("started"));
+    stubApi(foodie("started"));
     renderShell("/today");
-    await screen.findByRole("group", { name: "Ernährung" });
+    await screen.findByRole("group", { name: "Foodie" });
     expect(document.documentElement.dataset.theme).toBe("light");
   });
 
   it("mounts the week page of the food planner", async () => {
-    const fetchMock = stubApi(ernaehrung("started"));
-    renderShell("/subsystems/ernaehrung/woche");
+    const fetchMock = stubApi(foodie("started"));
+    renderShell("/subsystems/foodie/woche");
     expect(
       await screen.findByRole("heading", { name: "Wochenplan" }),
     ).toBeTruthy();
@@ -150,15 +150,15 @@ describe("ernaehrung UI package in OrgMe", () => {
   });
 
   it("mounts the fridge page of the food planner from its item in the bar", async () => {
-    const fetchMock = stubApi(ernaehrung("started"));
-    renderShell("/subsystems/ernaehrung/kuehlschrank");
+    const fetchMock = stubApi(foodie("started"));
+    renderShell("/subsystems/foodie/kuehlschrank");
     expect(
       await screen.findByRole("heading", { name: "Kühlschrank" }),
     ).toBeTruthy();
     expect(
       await screen.findByText("Noch keine Wohnung angelegt."),
     ).toBeTruthy();
-    const item = screen.getByRole("link", { name: "Ernährung: Kühlschrank" });
+    const item = screen.getByRole("link", { name: "Foodie: Kühlschrank" });
     expect(item.getAttribute("aria-current")).toBe("page");
     expect(fetchMock.mock.calls.map(([u]) => String(u))).toContain(
       `${PLANNER_API}/flats`,
@@ -166,26 +166,26 @@ describe("ernaehrung UI package in OrgMe", () => {
   });
 
   it("marks only the item of the open page as active", async () => {
-    stubApi(ernaehrung("started"));
-    renderShell("/subsystems/ernaehrung/woche");
+    stubApi(foodie("started"));
+    renderShell("/subsystems/foodie/woche");
     const week = await screen.findByRole("link", {
-      name: "Ernährung: Wochenplan",
+      name: "Foodie: Wochenplan",
     });
-    const diary = screen.getByRole("link", { name: "Ernährung: Tagebuch" });
+    const diary = screen.getByRole("link", { name: "Foodie: Tagebuch" });
     expect(week.getAttribute("aria-current")).toBe("page");
     expect(diary.getAttribute("aria-current")).toBeNull();
   });
 
   // id: ADR-0025
   it("gives the setup the persons of OrgMe, and reads them only there", async () => {
-    const fetchMock = stubApi(ernaehrung("started"));
+    const fetchMock = stubApi(foodie("started"));
     const readPersons = () =>
       fetchMock.mock.calls.some(([u]) => String(u).startsWith("/api/entities"));
-    renderShell("/subsystems/ernaehrung/woche");
+    renderShell("/subsystems/foodie/woche");
     await screen.findByText("Noch keine Personen angelegt.");
     expect(readPersons()).toBe(false);
     cleanup();
-    renderShell("/subsystems/ernaehrung/einrichtung");
+    renderShell("/subsystems/foodie/einrichtung");
     expect(
       await screen.findByRole("heading", { name: "Vorschläge aus OrgMe" }),
     ).toBeTruthy();
@@ -195,7 +195,7 @@ describe("ernaehrung UI package in OrgMe", () => {
 
   // id: ADR-0025
   it("lets the suggestion page ask its own server for the AI, and not OrgMe", async () => {
-    const fetchMock = stubApi(ernaehrung("started"));
+    const fetchMock = stubApi(foodie("started"));
     window.history.pushState({}, "", SUGGEST + DAY);
     renderShell(SUGGEST + DAY);
     expect(await screen.findByText(NO_AI)).toBeTruthy();

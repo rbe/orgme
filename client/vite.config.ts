@@ -17,8 +17,8 @@ export default defineConfig({
     emptyOutDir: true,
   },
   optimizeDeps: {
-    // The pre-bundler of the dev server cannot load the `?raw` import of dashboard.
-    exclude: ["dashboard"],
+    // The pre-bundler of the dev server cannot load the `?raw` import of bookmarks.
+    exclude: ["bookmarks"],
     // The UI of emailtodisk is TSX, so it is not pre-bundled, and Vite does not
     // see its import of this CommonJS module.
     include: ["react-dom/server"],

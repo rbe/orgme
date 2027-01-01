@@ -163,7 +163,7 @@ TEST_CMD = set -eu; \
 	$(NODE_DEPS); \
 	$(NODE) sh -c '$(NODE_GIT) && npm test'
 # SHFMT and SHELLCHECK of r-shell (shell.mk) check the scripts of SHELL_FILES.
-SHELL_FILES = scripts/build-images.sh scripts/reelbox-downloads.sh
+SHELL_FILES = scripts/build-images.sh scripts/move-names.sh scripts/reelbox-downloads.sh
 FORMAT_CMD = set -eu; $(NODE_DEPS); $(NODE) npm run format:check; $(SHFMT) -d $(SHELL_FILES)
 FORMAT_FIX_CMD = set -eu; $(NODE_DEPS); $(NODE) npm run format; $(SHFMT) -w $(SHELL_FILES)
 # make lint also runs tsc --noEmit for both tsconfig files (NODE_TYPECHECK of r-node).
@@ -239,7 +239,7 @@ AGENT_MEMORY_DIR ?= $(HOME)/OrgMe/agent-memory
 AGENT_MEMORY_PATH = $(if $(filter 1,$(DEMO)),$(DEMO_PATH)/agent-memory,$(abspath $(AGENT_MEMORY_DIR)))
 # The subsystems that ask the AI service themselves. Each one mounts only its own client
 # folder, read only (ADR-0025 decision 15).
-AI_SUBSYSTEMS = ernaehrung emailtodisk
+AI_SUBSYSTEMS = foodie emailtodisk
 AI_MAC_ENV = $(if $(filter Darwin,$(shell uname -s)),-e ORGME_PODMAN_MACHINE=1)
 RUN_ARGS = --tz=local -e ORGME_HOST=0.0.0.0 -e ORGME_HTTPS=1 -e ORGME_AI_CLIENT_DIR=/ai-client -v "$(AI_DATA_DIR)/clients/orgme:/ai-client:ro,z" -e $(DATA_ENV)=/app/data -v "$(DATA_PATH):/app/data:Z" $(SETTINGS_MOUNT)
 POD_MEMBERS_CMD = plan=$$(podman run --rm --quiet --entrypoint node -e $(DATA_ENV)=/app/data -v "$(DATA_PATH):/app/data:ro,Z" "$(LOCAL_IMAGE)" dist/pod-plan.cjs) || exit 1; echo "ai $(AI_IMAGE)"; printf '%s\n' "$$plan" | while read -r name port; do if [ -n "$$name" ]; then echo "$$name $(SUBSYSTEM_IMAGE_PREFIX)$$name:$(SUBSYSTEM_IMAGE_TAG)"; fi; done
@@ -319,7 +319,7 @@ _ensure-deps:
 # target demo-data of its checkout, a folder beside this one. A subsystem
 # without that checkout or that target is left out with one line. The variable
 # demo is /demo in Podman and the folder itself in host mode.
-DEMO_SUBSYSTEMS ?= dashboard ernaehrung erechnung finance odisee26 reelbox emailtodisk
+DEMO_SUBSYSTEMS ?= bookmarks foodie erechnung finance odisee reelbox emailtodisk
 SUBSYSTEM_CHECKOUTS ?= ..
 DEMO_TARGET = $(if $(filter host,$(value TOOLS)),$(DEMO_PATH),/demo)
 _demo-data: NODE_RUN_ARGS = $(NODE_ENV_ARGS) -v "$(DEMO_PATH)":/demo:Z
@@ -349,6 +349,17 @@ images: ## Build the images of the AI service, the subsystems, and OrgMe. ONLY="
 	@IMAGES_CHECKOUTS="$(SUBSYSTEM_CHECKOUTS)" IMAGES_PULL="$(PULL)" IMAGES_ONLY="$(strip $(ONLY))" IMAGES_OWN="$(CURDIR)" IMAGES_MAKE="$(MAKE_COMMAND)" \
 	  sh scripts/build-images.sh $(or $(strip $(ONLY)),$(IMAGE_CHECKOUTS))
 
+# make move-names moves the stored data of bookmarks, foodie, and odisee from their
+# old names (ADR-0025 decision 16). It looks at the data root of make run and of the
+# launcher, at the folders of the AI service of every pod, and at the folders of
+# the launchers. It prints the steps and changes nothing until APPLY=1.
+APPLY ?=
+move-names: ## Move the data of bookmarks, foodie, and odisee from their old names. Prints the steps; APPLY=1 moves it
+	@MOVE_APPLY="$(APPLY)" MOVE_NODE_IMAGE="$(if $(filter host,$(value TOOLS)),,$(NODE_IMAGE))" sh scripts/move-names.sh \
+	  "data-root=$(DATA_PATH)" "data-root=$${$(DATA_ENV):-$$HOME/Documents/OrgMe}" \
+	  "ai-settings=$(AI_SETTINGS_DIR)" "ai-state=$${XDG_STATE_HOME:-$$HOME/.local/state}/orgme-ai" \
+	  "launcher=$${XDG_DATA_HOME:-$$HOME/.local/share}"
+
 # A new sign-in link from the OrgMe that runs: the container of make run, or the
 # one of the launcher.
 sign-in: ## Print a new sign-in link for the browser. OrgMe must run (make run or the launcher)
@@ -371,6 +382,7 @@ clean: ## Remove build outputs: dist/ (Vite)
 	_ensure-deps \
 	demo-data \
 	_demo-data \
+	move-names \
 	images \
 	sign-in \
 	clean

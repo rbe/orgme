@@ -101,9 +101,9 @@ describe("GET /api/subsystems/persons", () => {
 
   it("puts the linked persons together and names a wrong answer", async () => {
     list([
-      await startSubsystem("ernaehrung", { persons: [MIA] }),
+      await startSubsystem("foodie", { persons: [MIA] }),
       await startSubsystem("erechnung", { buyers: [] }),
-      await startSubsystem("dashboard", { persons: [MIA] }, false),
+      await startSubsystem("bookmarks", { persons: [MIA] }, false),
       { name: "reelbox" },
     ]);
 
@@ -111,7 +111,7 @@ describe("GET /api/subsystems/persons", () => {
 
     expect(status).toBe(200);
     expect(body).toEqual({
-      persons: [{ subsystem: "ernaehrung", ...MIA }],
+      persons: [{ subsystem: "foodie", ...MIA }],
       problems: [
         {
           subsystem: "erechnung",
@@ -119,7 +119,7 @@ describe("GET /api/subsystems/persons", () => {
         },
       ],
     });
-    expect(asked.sort()).toEqual(["erechnung:p 1", "ernaehrung:p 1"]);
+    expect(asked.sort()).toEqual(["erechnung:p 1", "foodie:p 1"]);
   });
 
   it("answers 400 without an id or with a long one", async () => {

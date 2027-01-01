@@ -129,30 +129,30 @@ describe("make images", () => {
   });
 
   it("builds without a pull when nobody asked for one", () => {
-    const checkout = makeCheckout("dashboard");
-    commitFile(path.join(root, "origins/dashboard"), "news");
-    buildImages(["dashboard"]);
+    const checkout = makeCheckout("bookmarks");
+    commitFile(path.join(root, "origins/bookmarks"), "news");
+    buildImages(["bookmarks"]);
     expect(fs.existsSync(path.join(checkout, "news"))).toBe(false);
   });
 
   it("pulls the default branch of the remote, whatever its name is", () => {
-    const checkout = makeCheckout("dashboard", "master");
-    commitFile(path.join(root, "origins/dashboard"), "news");
-    const { status, report } = buildImages(["dashboard"], { IMAGES_PULL: "1" });
+    const checkout = makeCheckout("bookmarks", "master");
+    commitFile(path.join(root, "origins/bookmarks"), "news");
+    const { status, report } = buildImages(["bookmarks"], { IMAGES_PULL: "1" });
     expect(status).toBe(0);
     expect(fs.existsSync(path.join(checkout, "news"))).toBe(true);
-    expect(report).toContain("built     dashboard: master, commit ");
+    expect(report).toContain("built     bookmarks: master, commit ");
     expect(report).not.toContain("not pulled");
   });
 
   it("does not pull into another branch or into open changes", () => {
-    const branch = makeCheckout("dashboard");
+    const branch = makeCheckout("bookmarks");
     git(branch, "checkout", "-q", "-b", "slice");
     const changed = makeCheckout("reelbox");
     const makefile = path.join(changed, "Makefile");
     fs.writeFileSync(makefile, "changed");
     commitFile(path.join(root, "origins/reelbox"), "news");
-    const { status, report } = buildImages(["dashboard", "reelbox"], {
+    const { status, report } = buildImages(["bookmarks", "reelbox"], {
       IMAGES_PULL: "1",
     });
     expect(status).toBe(0);
@@ -163,13 +163,13 @@ describe("make images", () => {
   });
 
   it("builds no old state when the pull fails", () => {
-    makeCheckout("dashboard");
-    const origin = path.join(root, "origins/dashboard");
+    makeCheckout("bookmarks");
+    const origin = path.join(root, "origins/bookmarks");
     fs.renameSync(origin, `${origin}-gone`);
-    const { status, report } = buildImages(["dashboard"], { IMAGES_PULL: "1" });
+    const { status, report } = buildImages(["bookmarks"], { IMAGES_PULL: "1" });
     expect(status).toBe(1);
     expect(report).toContain(
-      "failed    dashboard: git could not pull, so the image was not built",
+      "failed    bookmarks: git could not pull, so the image was not built",
     );
     expect(makeCalls()).toEqual([]);
   });

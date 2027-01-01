@@ -27,7 +27,7 @@ Each part has one state:
 | shell          | The part of OrgMe that lists, starts, calls, and shows the subsystems.                                                          |
 | subsystem      | A program in its own repository with the outside shape of the contract.                                                         |
 | contract       | The shapes that every subsystem follows, in [ADR-0001](adr/ADR-0001.md) of `rbe/orgme-contract`.                                                   |
-| AI service     | The program of `rbe/orgme-ai`. It holds the AI settings and the keys, and asks the model for OrgMe and `ernaehrung`. It is not a subsystem. |
+| AI service     | The program of `rbe/orgme-ai`. It holds the AI settings and the keys, and asks the model for OrgMe and `foodie`. It is not a subsystem. |
 | UI package     | The React pages and the navigation group of one subsystem, as an npm package.                                                   |
 | design package | `@rbe/orgme-ui`: colour variables, fonts, element styles, and basic components.                                                 |
 | data root      | The one folder of all OrgMe data, `~/Documents/OrgMe` by default, set by `ORGME_DATADIR`.                                       |
@@ -41,11 +41,11 @@ OrgMe is this repository, `rbe/orgme`. Finance was a module of OrgMe until 2026-
 
 | Subsystem     | Repository        | Language          | Port in the pod | Port alone | UI package in OrgMe     | Jobs                        | Optional routes  |
 | ------------- | ----------------- | ----------------- | --------------- | ---------- | ----------------------- | --------------------------- | ---------------- |
-| `dashboard`   | `rbe/dashboard`   | Node, React       | 4173            | 8445       | `dashboard/ui` v2.2.0   | none                        | none             |
-| `ernaehrung`  | `rbe/ernaehrung`  | Node, React       | 4174            | 8446       | `ernaehrung/ui` v1.7.0  | question to the AI          | none             |
-| `erechnung`   | `rbe/erechnung`   | Java              | 8082            | 8449       | `erechnung/ui` v1.5.0   | none                        | none             |
+| `bookmarks`   | `rbe/bookmarks`   | Node, React       | 4173            | 8445       | `bookmarks/ui` v3.0.0   | none                        | none             |
+| `foodie`      | `rbe/foodie`      | Node, React       | 4174            | 8446       | `foodie/ui` v2.0.0      | question to the AI          | none             |
+| `erechnung`   | `rbe/erechnung`   | Java              | 8082            | 8449       | `erechnung/ui` v1.6.1   | none                        | none             |
 | `finance`     | `rbe/finance`     | Node, React       | 4176            | 8452       | `@rbe/finance/ui` v0.1.1 | none                       | none             |
-| `odisee26`    | `rbe/odisee26`    | Grails, Groovy    | 8080            | 8448       | none, API only          | document generation         | none             |
+| `odisee`      | `rbe/odisee`      | Grails, Groovy    | 8080            | 8448       | none, API only          | document generation         | none             |
 | `reelbox`     | `rbe/reelbox`     | Python, yt-dlp    | 8787            | 8450       | `reelbox/ui` v1.10.0    | download, sync, transcribe, model | search, timeline, export |
 | `emailtodisk` | `rbe/emailtodisk` | Python (`corpus`) | 8447            | 8447       | `emailtodisk/ui` v0.12.0 | import, not in the pod      | import           |
 
@@ -61,11 +61,11 @@ flowchart LR
   browser["Browser"]
   subgraph pod["Podman pod orgme-pod"]
     orgme["OrgMe server<br/>port 8443, published as 127.0.0.1:8444"]
-    dashboard["dashboard :4173"]
-    ernaehrung["ernaehrung :4174"]
+    bookmarks["bookmarks :4173"]
+    foodie["foodie :4174"]
     erechnung["erechnung :8082"]
     finance["finance :4176"]
-    odisee["odisee26 :8080"]
+    odisee["odisee :8080"]
     reelbox["reelbox :8787"]
     corpus["emailtodisk :8447"]
     ai["AI service :4175"]
@@ -75,9 +75,9 @@ flowchart LR
   ui[["@rbe/orgme-ui"]]
   mac["emailtodisk started alone<br/>(imports, summaries)"]
   browser -- "HTTPS, OrgMe origin only" --> orgme
-  orgme -- "HTTPS + bearer token" --> dashboard & ernaehrung & erechnung & finance & odisee & reelbox & corpus
+  orgme -- "HTTPS + bearer token" --> bookmarks & foodie & erechnung & finance & odisee & reelbox & corpus
   orgme -- "HTTPS + bearer token" --> ai
-  ernaehrung & corpus -- "HTTPS + its own token" --> ai
+  foodie & corpus -- "HTTPS + its own token" --> ai
   ai -- "local, or cloud with the switch of the app on" --> model
   orgme -. "depends on" .-> contract & ui
   mac -- "writes the archive folder" --> corpus
@@ -99,22 +99,22 @@ With a token file, the own app of a subsystem cannot call its own API, because t
 ├── subsystems.json           the list of subsystems that the owner writes
 ├── journal/ entities/ …      the core data of OrgMe
 ├── orgme/                    token and mcp-token of OrgMe itself
-├── dashboard/                token, tls/, dashboard.md
-├── ernaehrung/               token, tls/, tagebuch.json, planer/
+├── bookmarks/                token, tls/, dashboard.md
+├── foodie/                   token, tls/, tagebuch.json, planer/
 ├── erechnung/                token, tls/, the invoice files
 ├── finance/                  token, tls/, tx_YYYY-MM.json, meta_YYYY-MM.json, fdv2_*.json
-├── odisee26/                 token, tls/, tmp/, deploy/
+├── odisee/                   token, tls/, tmp/, deploy/
 ├── reelbox/                  token, tls/, downloads/, models/, allowed-hosts.json, cookie files
 └── emailtodisk/              token, tls/, the archive
 ```
 
 The data folder of each subsystem holds a file `token` with mode `0600` and a folder `tls/` with `cert.pem` and `key.pem`. The subsystem writes both at its first start. The other file names come from the code of each subsystem, for example `server/subsystem.mjs`, `server/subsystem.py`, and `OdiseePath.groovy`. Only that subsystem writes in its data folder. The data root stays the one folder to back up, except when `REELBOX_DOWNLOADS` names another folder for the downloads of `reelbox` ([ADR-0025](adr/ADR-0025.md) decision 6).
 
-The settings of the AI and the keys are not in the data root. They are in `~/.config/orgme-ai`, which only the AI service mounts. The notes of its tool Memory are in `~/OrgMe/agent-memory`. The TLS key of the service, and one token and the certificate for each app, are in `~/.local/state/orgme-ai/orgme-pod`. OrgMe mounts only `clients/orgme` of that folder, `ernaehrung` only `clients/ernaehrung`, and `emailtodisk` only `clients/emailtodisk`, each read only. The service writes them again when they are missing, so they need no backup.
+The settings of the AI and the keys are not in the data root. They are in `~/.config/orgme-ai`, which only the AI service mounts. The notes of its tool Memory are in `~/OrgMe/agent-memory`. The TLS key of the service, and one token and the certificate for each app, are in `~/.local/state/orgme-ai/orgme-pod`. OrgMe mounts only `clients/orgme` of that folder, `foodie` only `clients/foodie`, and `emailtodisk` only `clients/emailtodisk`, each read only. The service writes them again when they are missing, so they need no backup.
 
 The login of iCloud is not in the data root either. It is in `~/.config/orgme`, which only OrgMe mounts. `calendar/icloud.json` in the data root holds the state of the calendar sync, and `calendar/icloud-dates.json` a copy of the dates that OrgMe only shows ([ADR-2027-01-01-rs6](adr/ADR-2027-01-01-rs6.md)).
 
-`subsystems.json` looks like this: `{ "subsystems": [{ "name": "dashboard" }, { "name": "reelbox" }] }`. An entry may add `url`, an `https` address on a loopback host. The OrgMe server reads the file at each request, so a change needs no restart. A missing file is an empty list.
+`subsystems.json` looks like this: `{ "subsystems": [{ "name": "bookmarks" }, { "name": "reelbox" }] }`. An entry may add `url`, an `https` address on a loopback host. The OrgMe server reads the file at each request, so a change needs no restart. A missing file is an empty list.
 
 ## The contract
 
@@ -143,7 +143,7 @@ An optional rule adds a flag to the health body. So it does not raise the contra
 - **AI keys only in the AI service.** OrgMe stores no provider, no address, and no key. The browser reaches only the settings routes of the service, through OrgMe ([ADR-0007](adr/ADR-0007.md) decisions 6 and 9). BUILT.
 - **Filtered headers.** The forward route passes only `accept`, `accept-language`, `content-type`, `if-match`, `if-none-match`, and `range`. A cookie or an `Authorization` header of the browser never reaches a subsystem. BUILT.
 - **OrgMe's own API.** `/api` and `/mcp` answer only on a loopback host name (`server/src/core/localRequestGuard.ts`). The pod publishes OrgMe only on `127.0.0.1`. The browser signs in with a link that `make run` prints, and keeps a cookie. An MCP client sends the token of `orgme/mcp-token`. Without them, both answer `401`, also to a container of the pod ([ADR-0004](adr/ADR-0004.md) decision 12). BUILT.
-- **Later: OpenID Connect.** The owner wants every subsystem to log in with OpenID Connect, as `rbe/odisee26` already can. The token files are the first step ([W-44](roadmap/W-44.md)). PLANNED.
+- **Later: OpenID Connect.** The owner wants every subsystem to log in with OpenID Connect, as `rbe/odisee` already can. The token files are the first step ([W-44](roadmap/W-44.md)). PLANNED.
 
 ## Start with `make run`
 
@@ -192,7 +192,7 @@ sequenceDiagram
 ## UI and navigation
 
 - **One design package.** OrgMe and every UI package use `@rbe/orgme-ui`. No UI package defines its own colour, font, or breakpoint ([ADR-0026](adr/ADR-0026.md)). BUILT.
-- **One UI package for each subsystem.** OrgMe builds the package in at build time. It does not embed a page of another origin in a frame ([ADR-0026](adr/ADR-0026.md) decision 7). The list is `client/src/subsystems/lib/uiPackages.ts`. BUILT for six subsystems. `odisee26` has no UI package.
+- **One UI package for each subsystem.** OrgMe builds the package in at build time. It does not embed a page of another origin in a frame ([ADR-0026](adr/ADR-0026.md) decision 7). The list is `client/src/subsystems/lib/uiPackages.ts`. BUILT for six subsystems. `odisee` has no UI package.
 - **Mount place.** OrgMe mounts the pages of a package below `/subsystems/<name>/`. Each page gets `apiBase` `/api/subsystems/<name>`, the language of OrgMe, its margins, and the styles of plain elements. Alone, `apiBase` is the origin of the subsystem. BUILT.
 - **Navigation.** The OrgMe bar shows one group for each listed subsystem. BUILT. A subsystem alone shows the same bar with only its own group. The OrgMe views stand on the design package too. BUILT.
 - **Languages.** OrgMe and each UI package show every text in German and English ([ADR-0026](adr/ADR-0026.md) decision 10). One button in OrgMe switches them all. A subsystem alone has its own switch. A message of a server and the text of the owner stay as they are. BUILT.
@@ -213,7 +213,7 @@ flowchart LR
 
 ## Persons
 
-A person in `emailtodisk`, a person in the food planner of `ernaehrung`, and a buyer in `erechnung` can link to a person of OrgMe. The subsystem stores the id of that person, and OrgMe stores nothing. An equal name is only suggested, and the owner makes each link with a button. The page of a person in OrgMe asks each started subsystem with `GET /api/subsystems/persons?id=` and shows its linked persons. Without OrgMe, a subsystem has no link and works as before ([ADR-0025](adr/ADR-0025.md) decision 15). The code is `server/src/subsystems/subsystemPersons.ts`. BUILT.
+A person in `emailtodisk`, a person in the food planner of `foodie`, and a buyer in `erechnung` can link to a person of OrgMe. The subsystem stores the id of that person, and OrgMe stores nothing. An equal name is only suggested, and the owner makes each link with a button. The page of a person in OrgMe asks each started subsystem with `GET /api/subsystems/persons?id=` and shows its linked persons. Without OrgMe, a subsystem has no link and works as before ([ADR-0025](adr/ADR-0025.md) decision 15). The code is `server/src/subsystems/subsystemPersons.ts`. BUILT.
 
 ## External sends only on a button
 
@@ -272,11 +272,11 @@ Each file goes in its own request, because a video is larger than a JSON body. `
 
 ## Invoices
 
-The page "Rechnungen" of OrgMe writes invoices ([ADR-2026-12-19-pr2](adr/ADR-2026-12-19-pr2.md)). The browser calls `/api/invoices` of OrgMe. The OrgMe server calls `erechnung` for the number, the invoice JSON, and the ZUGFeRD XML, and `odisee26` for the PDF. OrgMe keeps one seller for each tenant digit in its settings. `odisee26` answers below `/odisee`, so its `url` in `subsystems.json` is `https://127.0.0.1:8080/odisee`. BUILT.
+The page "Rechnungen" of OrgMe writes invoices ([ADR-2026-12-19-pr2](adr/ADR-2026-12-19-pr2.md)). The browser calls `/api/invoices` of OrgMe. The OrgMe server calls `erechnung` for the number, the invoice JSON, and the ZUGFeRD XML, and `odisee` for the PDF. OrgMe keeps one seller for each tenant digit in its settings. `odisee` answers below `/odisee`, so its `url` in `subsystems.json` is `https://127.0.0.1:8080/odisee`. BUILT.
 
 ## Assistant and MCP
 
-The assistant runs in OrgMe and asks the AI service for each answer of the model. The page KI-Einstellungen in Einstellungen is the settings page of the service. The service picks the local AI, or the cloud AI when the switch of OrgMe is on there. BUILT. The server of `ernaehrung` asks the service itself for its recipe suggestions, with a cloud switch of its own. BUILT. `emailtodisk` asks the service for its summaries, relations, and translations. A page of it works with the local AI only, and a cloud AI needs its switch and the flag `--remote` on one command. BUILT.
+The assistant runs in OrgMe and asks the AI service for each answer of the model. The page KI-Einstellungen in Einstellungen is the settings page of the service. The service picks the local AI, or the cloud AI when the switch of OrgMe is on there. BUILT. The server of `foodie` asks the service itself for its recipe suggestions, with a cloud switch of its own. BUILT. `emailtodisk` asks the service for its summaries, relations, and translations. A page of it works with the local AI only, and a cloud AI needs its switch and the flag `--remote` on one command. BUILT.
 
 The assistant and `POST /mcp` offer tools over the core. They also offer the tools of each subsystem whose switch „Werkzeuge von <name>“ is on in Einstellungen. A subsystem lists its tools with `GET /tools` (rule 17 of the contract). It does not have to speak the Model Context Protocol (MCP) itself ([ADR-0025](adr/ADR-0025.md) decision 10). A tool that reaches the internet, such as `reelbox_download` or `reelbox_sync_youtube`, runs only after the owner presses „Ausführen“ in a dialog, and `/mcp` leaves it out. Each of the seven subsystems has tools: BUILT. OrgMe itself has the tools that write an invoice draft and mark an invoice as sent, and only while the switch of erechnung is on: BUILT.
 

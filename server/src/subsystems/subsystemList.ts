@@ -3,7 +3,7 @@
  *
  * The owner writes `<data root>/subsystems.json`:
  *
- *     { "subsystems": [{ "name": "dashboard" }, { "name": "reelbox", "url": "https://127.0.0.1:8787" }] }
+ *     { "subsystems": [{ "name": "bookmarks" }, { "name": "reelbox", "url": "https://127.0.0.1:8787" }] }
  *
  * A missing file is an empty list, so OrgMe starts without any subsystem
  * (decision 9). `url` is optional and must be https (rule 12 of the contract:

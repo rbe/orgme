@@ -207,7 +207,7 @@ describe("Invoices", () => {
       "POST /api/invoices": () =>
         answer(201, {
           number: "1010003",
-          problem: "PDF erzeugen bei odisee26 ist fehlgeschlagen (Status 503).",
+          problem: "PDF erzeugen bei odisee ist fehlgeschlagen (Status 503).",
         }),
       "POST /api/invoices/1010003/render": () =>
         answer(200, { number: "1010003", problem: null }),
@@ -237,7 +237,7 @@ describe("Invoices", () => {
     fireEvent.click(form.getByRole("button", { name: "Rechnung erzeugen" }));
 
     const alert = await screen.findByRole("alert");
-    expect(alert.textContent).toContain("odisee26 ist fehlgeschlagen");
+    expect(alert.textContent).toContain("odisee ist fehlgeschlagen");
     const sent = calls.find(
       (c) => c.method === "POST" && c.url === "/api/invoices",
     );

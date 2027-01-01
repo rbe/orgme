@@ -1,5 +1,5 @@
 /**
- * How the invoice routes call rbe/erechnung and rbe/odisee26
+ * How the invoice routes call rbe/erechnung and rbe/odisee
  * (ADR-2026-12-19-pr2 decisions 4 and 7, ADR-0025 decision 4). Each failed
  * call becomes an InvoiceProblem with a German text that names the program
  * and the step.
@@ -8,10 +8,10 @@
 import { callerOf, type Caller } from "../subsystems/subsystemCaller.ts";
 import { readSubsystemList } from "../subsystems/subsystemList.ts";
 
-/** How long one invoice may take: odisee26 starts LibreOffice for the PDF. */
+/** How long one invoice may take: odisee starts LibreOffice for the PDF. */
 export const INVOICE_TIMEOUT_MS = 2 * 60 * 1000;
 
-export type InvoiceProgram = "erechnung" | "odisee26";
+export type InvoiceProgram = "erechnung" | "odisee";
 
 /** A request that cannot be done, with its HTTP status and a German text for the owner. */
 export class InvoiceProblem extends Error {

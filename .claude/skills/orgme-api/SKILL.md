@@ -85,7 +85,7 @@ The sync with iCloud ([ADR-2027-01-01-rs6](../../../docs/adr/ADR-2027-01-01-rs6.
 
 ## `/api/subsystems` (mounted at `/api/subsystems`)
 
-The list of subsystems is `subsystems.json` in the data root ([ADR-0025](../../../docs/adr/ADR-0025.md) decision 4). A `url` must be `https` on a loopback host; it may carry a path in front of the routes, such as `https://127.0.0.1:8080/odisee` for odisee26. OrgMe trusts only `<data root>/<name>/tls/cert.pem` of the subsystem; without that file the state is `not-started` and a forwarded call answers `502`. DTOs: `SubsystemList`, `SubsystemStatus`, `SubsystemSearchResult`, `SubsystemSearchHit`, `SubsystemPersonsResult`.
+The list of subsystems is `subsystems.json` in the data root ([ADR-0025](../../../docs/adr/ADR-0025.md) decision 4). A `url` must be `https` on a loopback host; it may carry a path in front of the routes, such as `https://127.0.0.1:8080/odisee` for odisee. OrgMe trusts only `<data root>/<name>/tls/cert.pem` of the subsystem; without that file the state is `not-started` and a forwarded call answers `502`. DTOs: `SubsystemList`, `SubsystemStatus`, `SubsystemSearchResult`, `SubsystemSearchHit`, `SubsystemPersonsResult`.
 
 | Method | Path                                 | Response                                                                                                                                                                                                                          |
 | ------ | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -98,13 +98,13 @@ The list of subsystems is `subsystems.json` in the data root ([ADR-0025](../../.
 
 ## `/api/invoices` (mounted at `/api/invoices`)
 
-Invoices with rbe/erechnung and rbe/odisee26 ([ADR-2026-12-19-pr2](../../../docs/adr/ADR-2026-12-19-pr2.md)). OrgMe stores only the sellers (setting `invoiceSellers`); the invoice JSON and the PDFs are in the data folder of erechnung. An error is `{ error }` in German and names the program and the step; `409` when erechnung or odisee26 is not listed or not started. DTOs in `shared/src/invoices/invoiceTypes.ts`: `InvoiceSeller`, `InvoiceSellerList`, `InvoiceDraft`, `InvoiceJson`, `InvoiceList`, `InvoiceRow`, `InvoiceRendered`.
+Invoices with rbe/erechnung and rbe/odisee ([ADR-2026-12-19-pr2](../../../docs/adr/ADR-2026-12-19-pr2.md)). OrgMe stores only the sellers (setting `invoiceSellers`); the invoice JSON and the PDFs are in the data folder of erechnung. An error is `{ error }` in German and names the program and the step; `409` when erechnung or odisee is not listed or not started. DTOs in `shared/src/invoices/invoiceTypes.ts`: `InvoiceSeller`, `InvoiceSellerList`, `InvoiceDraft`, `InvoiceJson`, `InvoiceList`, `InvoiceRow`, `InvoiceRendered`.
 
 | Method | Path                                     | Response                                                                                                      |
 | ------ | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | GET    | `/api/invoices/sellers`                  | `InvoiceSellerList`, ordered by tenant                                                                        |
 | PUT    | `/api/invoices/sellers/:tenant`          | the stored `InvoiceSeller`; `400` for a missing field or a tenant outside 1 to 9                              |
-| PUT    | `/api/invoices/sellers/:tenant/template` | `204`; raw `.odt` body up to 25 MB, stored as the next revision in odisee26; `409` without a seller           |
+| PUT    | `/api/invoices/sellers/:tenant/template` | `204`; raw `.odt` body up to 25 MB, stored as the next revision in odisee; `409` without a seller             |
 | GET    | `/api/invoices`                          | `InvoiceList`: each given number with `state` `draft` or `sent`, its invoice JSON, and `hasPdf`; newest first |
 | POST   | `/api/invoices`                          | `201` `InvoiceRendered`: body `InvoiceDraft`; `problem` names a failed step after the number was given        |
 | PUT    | `/api/invoices/:number`                  | `InvoiceRendered`: changes a draft; `404` when not given, `409` when sent                                     |

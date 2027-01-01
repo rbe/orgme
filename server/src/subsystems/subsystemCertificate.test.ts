@@ -18,7 +18,7 @@ import { checkSubsystem } from "./subsystemHealth.ts";
 function healthApp(): express.Express {
   const app = express();
   app.get("/health", (_req, res) => {
-    res.json({ name: "dashboard", version: "1.2.3", contract: 4 });
+    res.json({ name: "bookmarks", version: "1.2.3", contract: 4 });
   });
   return app;
 }
@@ -43,21 +43,21 @@ describe("the certificate that OrgMe trusts for a subsystem", () => {
   });
 
   it("keeps the certificate in the tls folder of the data folder of the subsystem", () => {
-    expect(certificateFilePath("/root", "dashboard")).toBe(
-      path.join("/root", "dashboard", "tls", "cert.pem"),
+    expect(certificateFilePath("/root", "bookmarks")).toBe(
+      path.join("/root", "bookmarks", "tls", "cert.pem"),
     );
   });
 
   it("shows a subsystem as not started when its certificate file does not exist", async () => {
     const { origin } = await start();
-    const state = await checkSubsystem(dataRoot, { name: "dashboard", origin });
+    const state = await checkSubsystem(dataRoot, { name: "bookmarks", origin });
     expect(state.state).toBe("not-started");
   });
 
   it("shows a subsystem as started when it serves the certificate of the file", async () => {
     const { origin, cert } = await start();
-    writeSubsystemCertificate(dataRoot, "dashboard", cert);
-    const state = await checkSubsystem(dataRoot, { name: "dashboard", origin });
+    writeSubsystemCertificate(dataRoot, "bookmarks", cert);
+    const state = await checkSubsystem(dataRoot, { name: "bookmarks", origin });
     expect(state).toMatchObject({ state: "started", version: "1.2.3" });
   });
 
@@ -65,33 +65,33 @@ describe("the certificate that OrgMe trusts for a subsystem", () => {
     const { origin } = await start();
     writeSubsystemCertificate(
       dataRoot,
-      "dashboard",
+      "bookmarks",
       generateSelfSignedCertificate().cert,
     );
-    const state = await checkSubsystem(dataRoot, { name: "dashboard", origin });
+    const state = await checkSubsystem(dataRoot, { name: "bookmarks", origin });
     expect(state.state).toBe("not-started");
   });
 
   it("trusts a new certificate without a restart of OrgMe", async () => {
     const first = await start();
-    writeSubsystemCertificate(dataRoot, "dashboard", first.cert);
-    const entry = { name: "dashboard" as const, origin: first.origin };
+    writeSubsystemCertificate(dataRoot, "bookmarks", first.cert);
+    const entry = { name: "bookmarks" as const, origin: first.origin };
     expect((await checkSubsystem(dataRoot, entry)).state).toBe("started");
 
     const second = await start();
     expect(
       (
         await checkSubsystem(dataRoot, {
-          name: "dashboard",
+          name: "bookmarks",
           origin: second.origin,
         })
       ).state,
     ).toBe("not-started");
-    writeSubsystemCertificate(dataRoot, "dashboard", second.cert);
+    writeSubsystemCertificate(dataRoot, "bookmarks", second.cert);
     expect(
       (
         await checkSubsystem(dataRoot, {
-          name: "dashboard",
+          name: "bookmarks",
           origin: second.origin,
         })
       ).state,
@@ -101,7 +101,7 @@ describe("the certificate that OrgMe trusts for a subsystem", () => {
   it("does not trust the certificate of another subsystem", async () => {
     const { origin, cert } = await start();
     writeSubsystemCertificate(dataRoot, "reelbox", cert);
-    const state = await checkSubsystem(dataRoot, { name: "dashboard", origin });
+    const state = await checkSubsystem(dataRoot, { name: "bookmarks", origin });
     expect(state.state).toBe("not-started");
   });
 });

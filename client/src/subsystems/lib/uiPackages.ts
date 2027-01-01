@@ -4,10 +4,10 @@ import type {
   SubsystemUiPackage,
 } from "@rbe/orgme-contract";
 import { financeUi } from "@rbe/finance/ui";
-import { dashboardUi } from "dashboard/ui";
+import { bookmarksUi } from "bookmarks/ui";
 import { emailtodiskUi } from "emailtodisk/ui";
 import { erechnungUi } from "erechnung/ui";
-import { ernaehrungUi } from "ernaehrung/ui";
+import { foodieUi } from "foodie/ui";
 import { reelboxUi } from "reelbox/ui";
 
 /**
@@ -18,11 +18,11 @@ import { reelboxUi } from "reelbox/ui";
 export const UI_PACKAGES: Readonly<
   Partial<Record<string, SubsystemUiPackage>>
 > = {
-  dashboard: dashboardUi,
+  bookmarks: bookmarksUi,
   emailtodisk: emailtodiskUi,
   erechnung: erechnungUi,
-  ernaehrung: ernaehrungUi,
   finance: financeUi,
+  foodie: foodieUi,
   reelbox: reelboxUi,
 };
 

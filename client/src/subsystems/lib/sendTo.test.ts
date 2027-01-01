@@ -30,8 +30,8 @@ describe("sendToOf", () => {
     const list = [
       status("reelbox", { exports: true }),
       status("emailtodisk", { imports: true }),
-      status("dashboard"),
-      status("ernaehrung", { imports: true, state: "not-started" }),
+      status("bookmarks"),
+      status("foodie", { imports: true, state: "not-started" }),
     ];
     expect(sendToOf("reelbox", list, "de")?.targets).toEqual([
       { name: "emailtodisk", title: "EmailToDisk" },

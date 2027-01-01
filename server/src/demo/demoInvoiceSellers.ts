@@ -1,6 +1,6 @@
 /**
  * The senders of the invented invoices. rbe/erechnung writes the invoices of
- * the same senders in its demo data, and rbe/odisee26 the templates, so the
+ * the same senders in its demo data, and rbe/odisee the templates, so the
  * fields and the template names must stay equal there.
  */
 

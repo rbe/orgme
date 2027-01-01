@@ -318,7 +318,7 @@ describe("the persons of the subsystems", () => {
     };
   const ANNA_IN_APPS = [
     {
-      subsystem: "ernaehrung",
+      subsystem: "foodie",
       title: "Anna",
       text: "Planer",
       href: "personen",
@@ -341,7 +341,7 @@ describe("the persons of the subsystems", () => {
         .getAllByRole("link")
         .map((link) => link.getAttribute("href")),
     ).toEqual([
-      "/subsystems/ernaehrung/personen",
+      "/subsystems/foodie/personen",
       "/subsystems/erechnung/",
       "/subsystems/erechnung/",
     ]);
@@ -370,7 +370,7 @@ describe("the persons of the subsystems", () => {
       withLinked({
         body: {
           persons: [],
-          problems: [{ subsystem: "ernaehrung", detail: "Status 500." }],
+          problems: [{ subsystem: "foodie", detail: "Status 500." }],
         },
       }),
     );

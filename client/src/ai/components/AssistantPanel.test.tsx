@@ -143,19 +143,19 @@ describe("AssistantPanel", () => {
     renderApp(
       {
         ...SETTINGS,
-        aiSubsystemTools: { ernaehrung: true, dashboard: true },
+        aiSubsystemTools: { foodie: true, bookmarks: true },
       },
       LOCAL_AI,
       [
-        subsystem("ernaehrung", true),
-        subsystem("dashboard", false),
+        subsystem("foodie", true),
+        subsystem("bookmarks", false),
         subsystem("reelbox", true),
       ],
     );
     await openPanel();
     expect(
       await screen.findByText(
-        "Fragen gehen mit Daten aus Notizen, Aufgaben, Terminen und Ernährung an Ollama (localhost:11434).",
+        "Fragen gehen mit Daten aus Notizen, Aufgaben, Terminen und Foodie an Ollama (localhost:11434).",
       ),
     ).toBeTruthy();
     expect(
@@ -164,7 +164,7 @@ describe("AssistantPanel", () => {
       ),
     ).toBeTruthy();
     expect(
-      await screen.findByText(/Termine lesen, dazu Ernährung\.$/),
+      await screen.findByText(/Termine lesen, dazu Foodie\.$/),
     ).toBeTruthy();
   });
 
@@ -172,14 +172,12 @@ describe("AssistantPanel", () => {
     "names a subsystem with its switch on whose last known state is %s",
     async (state) => {
       // id: ADR-0025
-      renderApp(
-        { ...SETTINGS, aiSubsystemTools: { ernaehrung: true } },
-        LOCAL_AI,
-        [subsystem("ernaehrung", false, state)],
-      );
+      renderApp({ ...SETTINGS, aiSubsystemTools: { foodie: true } }, LOCAL_AI, [
+        subsystem("foodie", false, state),
+      ]);
       await openPanel();
       expect(
-        await screen.findByText(/Terminen und Ernährung an Ollama/),
+        await screen.findByText(/Terminen und Foodie an Ollama/),
       ).toBeTruthy();
     },
   );
@@ -187,13 +185,13 @@ describe("AssistantPanel", () => {
   it("names each subsystem with its switch on while the state of the subsystems is not known", async () => {
     // id: ADR-0025
     renderApp(
-      { ...SETTINGS, aiSubsystemTools: { ernaehrung: true, reelbox: false } },
+      { ...SETTINGS, aiSubsystemTools: { foodie: true, reelbox: false } },
       LOCAL_AI,
       null,
     );
     await openPanel();
     expect(
-      await screen.findByText(/Terminen und Ernährung an Ollama/),
+      await screen.findByText(/Terminen und Foodie an Ollama/),
     ).toBeTruthy();
   });
 

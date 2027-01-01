@@ -70,7 +70,7 @@ describe("isRelativeHref", () => {
     expect(isRelativeHref("//evil.example/")).toBe(false);
     expect(isRelativeHref("https://evil.example/")).toBe(false);
     expect(isRelativeHref("javascript:alert(1)")).toBe(false);
-    expect(isRelativeHref("../dashboard")).toBe(false);
+    expect(isRelativeHref("../bookmarks")).toBe(false);
   });
 });
 
