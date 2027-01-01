@@ -32,7 +32,7 @@ import type {
 } from "../../../shared/src/subsystems/subsystemTypes.ts";
 import type { ListedSubsystem } from "./subsystemList.ts";
 import { announces, type Caller, callerOf } from "./subsystemCaller.ts";
-import { isRelativeHref } from "./subsystemSearch.ts";
+import { isRelativeHref } from "./subsystemAsk.ts";
 
 /** How long one send may take: a video of some GB needs minutes. */
 export const SEND_TIMEOUT_MS = 30 * 60 * 1000;

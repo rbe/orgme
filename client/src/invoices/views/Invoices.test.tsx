@@ -111,6 +111,9 @@ function stubApi(routes: Record<string, () => Response>) {
         url,
         body: init?.body ? JSON.parse(String(init.body)) : null,
       });
+      if (url.startsWith("/api/subsystems/erechnung/buyers"))
+        return answer(200, { buyers: [] });
+      if (url.startsWith("/api/entities")) return answer(200, []);
       const route = routes[`${method} ${url}`];
       return route
         ? route()

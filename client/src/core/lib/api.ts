@@ -49,6 +49,7 @@ export type {
   SubsystemSearchHit,
   SubsystemSearchResult,
   SubsystemStatus,
+  SubsystemPersonsResult,
   SubsystemSendResult,
   SubsystemTimelineItem,
   SubsystemTimelineResult,
@@ -68,6 +69,7 @@ import type {
   AppSettings,
   CalendarEvent,
   SubsystemList,
+  SubsystemPersonsResult,
   SubsystemSearchResult,
   SubsystemSendResult,
   SubsystemTimelineResult,
@@ -223,6 +225,9 @@ export const api = {
         "GET",
         `/subsystems/timeline${qs({ from, to })}`,
       ),
+    /** The persons of the subsystems that link to the person `id` of OrgMe (rule 19). */
+    persons: (id: string) =>
+      req<SubsystemPersonsResult>("GET", `/subsystems/persons${qs({ id })}`),
     /** Hands the records `paths` of `from` to `to` (rules 15 and 16). Only a button of the owner calls it. */
     send: (from: string, to: string, paths: string[]) =>
       req<SubsystemSendResult>("POST", "/subsystems/send", {

@@ -9,6 +9,7 @@ import type {
 } from "../../../../shared/src/invoices/invoiceTypes.ts";
 import { DesignView } from "../../core/components/DesignView.tsx";
 import { useTexts } from "../../core/lib/language.ts";
+import { BuyerPersons } from "../components/BuyerPersons.tsx";
 import {
   InvoiceForm,
   type InvoiceFormProps,
@@ -206,6 +207,7 @@ function InvoicesPage() {
           onDelete={remove.mutate}
         />
       )}
+      {rows.length > 0 && <BuyerPersons />}
     </div>
   );
 }
