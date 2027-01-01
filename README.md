@@ -70,7 +70,7 @@ make images ONLY="emailtodisk orgme-ai"   # only these checkouts
 
 ### Move the data to the new names
 
-Since version 0.11.0, the subsystems `dashboard`, `ernaehrung`, and `odisee26` are `bookmarks`, `foodie`, and `odisee`. Move their data once, before you build the new images:
+Since version 0.12.0, the subsystems `dashboard`, `ernaehrung`, and `odisee26` are `bookmarks`, `foodie`, and `odisee`. Move their data once, before you build the new images:
 
 1. Before you pull a checkout, stop each program with `make stop` there. Stop `make dev` and each launcher with Ctrl-C.
 2. Make a backup of `data/` in this checkout, of `~/Documents/OrgMe`, of `~/.config/orgme-ai`, and of `~/.local/share/dashboard` and `~/.local/share/ernaehrung`. A folder that you do not have needs none.
