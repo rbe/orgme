@@ -237,7 +237,7 @@ describe("the move of the names in Podman", () => {
     "#!/bin/sh",
     'case "$1" in',
     'ps) [ -z "$MOUNTS" ] || echo c0ffee ;;',
-    'container) printf "%s\\n" "$MOUNTS" ;;',
+    'container) [ "$MOUNTS" != broken ] || exit 125; printf "%s\\n" "$MOUNTS" ;;',
     '*) for a in "$@"; do printf "%s\\n" "$a"; done ;;',
     "esac",
     "",
@@ -266,6 +266,13 @@ describe("the move of the names in Podman", () => {
     expect(status).toBe(1);
     expect(err).toContain("busy_name");
     expect(err).not.toContain("postgres");
+  });
+
+  it("stops when podman cannot show the running containers", () => {
+    const { status, out, err } = inPodman(["broken"]);
+    expect(status).toBe(1);
+    expect(err).toContain("could not show the running containers");
+    expect(out).not.toContain("move-names.mjs");
   });
 
   it("goes on beside a container that uses other folders", () => {

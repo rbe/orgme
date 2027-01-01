@@ -73,7 +73,7 @@ make images ONLY="emailtodisk orgme-ai"   # only these checkouts
 Since version 0.12.0, the subsystems `dashboard`, `ernaehrung`, and `odisee26` are `bookmarks`, `foodie`, and `odisee`. Move their data once, before you build the new images:
 
 1. Before you pull a checkout, stop each program with `make stop` there. Stop `make dev` and each launcher with Ctrl-C.
-2. Make a backup of `data/` in this checkout, of `~/Documents/OrgMe`, of `~/.config/orgme-ai`, and of `~/.local/share/dashboard` and `~/.local/share/ernaehrung`. A folder that you do not have needs none.
+2. Make a backup of `data/` in this checkout, of `~/Documents/OrgMe`, of `~/.config/orgme-ai`, and of `~/.local/share/dashboard` and `~/.local/share/ernaehrung`. A folder that you do not have needs none. If you set another folder, such as `DATA_DIR`, back up that one.
 3. Pull this checkout. Give the checkouts beside this one the new folder names, and set their remote to the new address, such as `git remote set-url origin https://github.com/rbe/odisee.git`. Odisee takes the name of its image from that address.
 4. Look at the steps, and then run them:
 

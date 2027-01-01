@@ -31,8 +31,9 @@ guard() {
 containers_with_data() {
   ids=$(podman ps --quiet)
   [ -n "$ids" ] || return 0
-  printf '%s\n' "$ids" |
-    xargs podman container inspect --format '{{.Name}}{{range .Mounts}}|{{.Source}}{{end}}' |
+  # Not in the pipe below, because a pipe loses the exit code of podman.
+  mounts=$(printf '%s\n' "$ids" | xargs podman container inspect --format '{{.Name}}{{range .Mounts}}|{{.Source}}{{end}}') || return 1
+  printf '%s\n' "$mounts" |
     GUARDED="$guarded" awk -F '|' '
       function overlap(a, b) { return index(a "/", b "/") == 1 || index(b "/", a "/") == 1 }
       BEGIN { count = split(ENVIRON["GUARDED"], folder, "\n") }
@@ -73,7 +74,10 @@ if [ "$#" -eq 0 ]; then
   exit 0
 fi
 if [ -n "$MOVE_NODE_IMAGE" ]; then
-  used=$(containers_with_data)
+  used=$(containers_with_data) || {
+    echo "move-names: podman could not show the running containers, so nothing was changed. Run the command again." >&2
+    exit 1
+  }
   if [ -n "$used" ]; then
     printf 'move-names: these containers run and use the data. Stop each one, with make stop in its checkout or with podman stop NAME:\n%s\n' "$used" >&2
     exit 1
