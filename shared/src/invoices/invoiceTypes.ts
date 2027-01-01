@@ -99,3 +99,23 @@ export interface InvoiceRendered {
   /** `null` when the PDF is ready; otherwise a German text that names the program and the step. */
   problem: string | null;
 }
+
+/** A buyer of rbe/erechnung: two tenants can give the same customer number (its ADR-2027-01-01-swc). */
+export interface BuyerReference {
+  tenant: number;
+  /** The customer number. */
+  buyer: string;
+}
+
+/** One buyer of the stored invoices with its link to a person of OrgMe. */
+export interface LinkedBuyer extends BuyerReference {
+  name: string;
+  invoices: number;
+  /** The id of the person of OrgMe. Missing without a link. */
+  person?: string;
+}
+
+/** Body of `GET /buyers` of rbe/erechnung. */
+export interface BuyerList {
+  buyers: LinkedBuyer[];
+}

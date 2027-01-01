@@ -80,6 +80,21 @@ const DE = {
   sellerSaved: "Absender {tenant} gespeichert.",
   templateSaved: "Vorlage von Absender {tenant} in Odisee gespeichert.",
   saveFirst: "Speichere den Absender, bevor du eine Vorlage hochlädst.",
+  buyerPersons: "Empfänger und Personen",
+  buyerPersonsIntro:
+    "Verknüpfe einen Empfänger mit einer Person in OrgMe. Der Link steht nicht in der Rechnung. Ein Empfänger ohne Kundennummer fehlt hier.",
+  person: "Person in OrgMe",
+  personOf: "Person in OrgMe für {name}",
+  nobody: "Keine Person",
+  deletedPerson: "In OrgMe gelöscht",
+  sameName: "Gleicher Name",
+  link: "Verknüpfen",
+  linkNamed: "{name} verknüpfen",
+  unlink: "Link entfernen",
+  unlinkNamed: "Link von {name} entfernen",
+  openPerson: "{name} öffnen",
+  linkFailed: "Der Link wurde nicht gespeichert: {detail}",
+  buyersFailed: "Die Empfänger und Personen konnten nicht geladen werden.",
 };
 
 export type InvoiceText = keyof typeof DE;
@@ -166,5 +181,20 @@ export const INVOICE_TEXTS: Texts<InvoiceText> = {
     sellerSaved: "Sender {tenant} is stored.",
     templateSaved: "The template of sender {tenant} is stored in Odisee.",
     saveFirst: "Save the sender before you upload a template.",
+    buyerPersons: "Recipients and people",
+    buyerPersonsIntro:
+      "Link a recipient to a person in OrgMe. The link is not in the invoice. A recipient without a customer number is not in this list.",
+    person: "Person in OrgMe",
+    personOf: "Person in OrgMe for {name}",
+    nobody: "No person",
+    deletedPerson: "Deleted in OrgMe",
+    sameName: "Same name",
+    link: "Link",
+    linkNamed: "Link {name}",
+    unlink: "Remove the link",
+    unlinkNamed: "Remove the link of {name}",
+    openPerson: "Open {name}",
+    linkFailed: "The link was not stored: {detail}",
+    buyersFailed: "The recipients and the people did not load.",
   },
 };

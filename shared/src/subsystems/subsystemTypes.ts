@@ -60,6 +60,24 @@ export interface SubsystemSearchResult {
   problems: SubsystemSearchProblem[];
 }
 
+/**
+ * One person of a subsystem that links to a person of OrgMe (rule 19 of
+ * rbe/orgme-contract). An empty `href` is the first page of the UI package.
+ */
+export interface SubsystemLinkedPerson {
+  subsystem: string;
+  title: string;
+  text: string;
+  href: string;
+}
+
+/** Body of `GET /api/subsystems/persons?id=`. */
+export interface SubsystemPersonsResult {
+  persons: SubsystemLinkedPerson[];
+  /** A subsystem that announces persons, but whose answer is not what the contract says. */
+  problems: SubsystemSearchProblem[];
+}
+
 /** One record of a subsystem on a day of the OrgMe timeline (rule 14 of rbe/orgme-contract). */
 export interface SubsystemTimelineItem {
   subsystem: string;

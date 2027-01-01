@@ -1,6 +1,7 @@
 /**
  * `/api/subsystems`: the list of subsystems with their state, the search in
  * the subsystems (rule 13 of rbe/orgme-contract), their timeline (rule 14),
+ * the persons that link to a person of OrgMe (rule 19),
  * the hand-over of records between two subsystems (rules 15 and 16), and the
  * forwarding route
  * (ADR-0025 decisions 4 and 9).
@@ -11,6 +12,7 @@ import express, {
   type Request,
   type Response,
 } from "express";
+import { MAX_PERSON_ID } from "@rbe/orgme-contract";
 import type {
   SubsystemList,
   SubsystemSendRequest,
@@ -18,6 +20,7 @@ import type {
 import { checkSubsystems } from "./subsystemHealth.ts";
 import { forwardToSubsystem } from "./subsystemForward.ts";
 import { readSubsystemList } from "./subsystemList.ts";
+import { linkedPersonsOfSubsystems } from "./subsystemPersons.ts";
 import { searchSubsystems } from "./subsystemSearch.ts";
 import { timelineOfSubsystems } from "./subsystemTimeline.ts";
 import { MAX_SEND_PATHS, SendRefused, sendRecords } from "./subsystemSend.ts";
@@ -71,6 +74,23 @@ export function createSubsystemsRouter(dataRoot: string): express.Router {
         }
         const list = readSubsystemList(dataRoot);
         res.json(await timelineOfSubsystems(dataRoot, list, from, to));
+      } catch (e) {
+        next(e);
+      }
+    },
+  );
+
+  router.get(
+    "/persons",
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const id = typeof req.query.id === "string" ? req.query.id : "";
+        if (id === "" || id.length > MAX_PERSON_ID) {
+          res.status(400).json({ error: "Die id der Person fehlt" });
+          return;
+        }
+        const list = readSubsystemList(dataRoot);
+        res.json(await linkedPersonsOfSubsystems(dataRoot, list, id));
       } catch (e) {
         next(e);
       }

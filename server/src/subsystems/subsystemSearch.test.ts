@@ -9,7 +9,8 @@ import type { Server } from "node:http";
 import type { Server as HttpsServer } from "node:https";
 import { listenHttps, writeSubsystemCertificate } from "./httpsTestServer.ts";
 import { createSubsystemsRouter } from "./routes.ts";
-import { hitsOfBody, isRelativeHref } from "./subsystemSearch.ts";
+import { isRelativeHref } from "./subsystemAsk.ts";
+import { hitsOfBody } from "./subsystemSearch.ts";
 import { apiErrorHandler } from "../core/errorHandler.ts";
 import type { SubsystemSearchResult } from "../../../shared/src/subsystems/subsystemTypes.ts";
 

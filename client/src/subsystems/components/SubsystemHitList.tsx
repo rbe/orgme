@@ -22,8 +22,12 @@ export function SubsystemHitList({
   if (hits.length === 0) return null;
   return (
     <ul className="subsystem-hits" aria-label={label}>
-      {hits.map((hit) => (
-        <li key={`${hit.subsystem}:${hit.href}`} className="subsystem-hit">
+      {hits.map((hit, place) => (
+        // Two records can have the same page.
+        <li
+          key={`${hit.subsystem}:${hit.href}:${place}`}
+          className="subsystem-hit"
+        >
           <Link to={subsystemPagePath(hit.subsystem, hit.href)}>
             {hit.title}
           </Link>
