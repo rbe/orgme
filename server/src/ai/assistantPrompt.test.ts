@@ -12,7 +12,7 @@ describe("buildAssistantSystemPrompt", () => {
 
   it("says how to link a document, and that the sent mark of an invoice is final", () => {
     const prompt = buildAssistantSystemPrompt();
-    expect(prompt).toContain("/api/subsystems/odisee26 in front");
+    expect(prompt).toContain("/api/subsystems/odisee in front");
     expect(prompt).toContain(
       "For an invoice (Rechnung), call create_invoice_draft",
     );
@@ -21,9 +21,9 @@ describe("buildAssistantSystemPrompt", () => {
     );
   });
 
-  it("says what ernaehrung holds and that the diary gives no diagnosis", () => {
+  it("says what foodie holds and that the diary gives no diagnosis", () => {
     const prompt = buildAssistantSystemPrompt();
-    expect(prompt).toContain("ernaehrung_ holds the food and symptom diary");
+    expect(prompt).toContain("foodie_ holds the food and symptom diary");
     expect(prompt).toContain("make no diagnosis");
   });
 

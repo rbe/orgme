@@ -14,7 +14,7 @@ function renderChat(ai: AiState) {
     vi.fn(async (input: RequestInfo | URL) => {
       const answers: Record<string, unknown> = {
         "/api/ai/status": ai,
-        "/api/settings": { aiSubsystemTools: { ernaehrung: true } },
+        "/api/settings": { aiSubsystemTools: { foodie: true } },
         "/api/subsystems": { subsystems: [] },
       };
       return Response.json(answers[String(input)] ?? { exists: false });
@@ -36,7 +36,7 @@ describe("the chat about an entry", () => {
   it.each([
     [
       CLOUD_AI,
-      /Terminen und Ernährung an Anthropic \(api\.anthropic\.com, außerhalb dieses Rechners\)\.$/,
+      /Terminen und Foodie an Anthropic \(api\.anthropic\.com, außerhalb dieses Rechners\)\.$/,
     ],
     [AI_NOT_STARTED, /^Der KI-Dienst antwortet nicht\./],
   ])("says who receives the questions (%o)", async (ai, text) => {

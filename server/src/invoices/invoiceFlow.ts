@@ -1,6 +1,6 @@
 /**
  * The invoice flow of OrgMe (ADR-2026-12-19-pr2 decisions 2 and 4 to 7):
- * rbe/erechnung gives the number and keeps the files, rbe/odisee26 fills the
+ * rbe/erechnung gives the number and keeps the files, rbe/odisee fills the
  * template. OrgMe stores no invoice data of its own.
  */
 
@@ -149,10 +149,10 @@ async function odiseePdf(
   invoice: InvoiceJson,
   seller: InvoiceSeller,
 ): Promise<Buffer> {
-  const odisee = programCaller(dataRoot, "odisee26");
+  const odisee = programCaller(dataRoot, "odisee");
   try {
     return await callProgramBytes(odisee, {
-      program: "odisee26",
+      program: "odisee",
       step: "PDF erzeugen",
       method: "POST",
       path: "/document/generate",
@@ -160,7 +160,7 @@ async function odiseePdf(
       contentType: "application/json",
     });
   } catch (e) {
-    // A wrong url of odisee26 is a 404 too, and keeps its own message.
+    // A wrong url of odisee is a 404 too, and keeps its own message.
     if (
       e instanceof InvoiceProblem &&
       e.status === 404 &&
@@ -455,9 +455,9 @@ export async function uploadTemplate(
   template: Buffer,
 ): Promise<void> {
   const seller = sellerFor(store, tenant);
-  const odisee = programCaller(dataRoot, "odisee26");
+  const odisee = programCaller(dataRoot, "odisee");
   await callProgram(odisee, {
-    program: "odisee26",
+    program: "odisee",
     step: "Vorlage speichern",
     method: "POST",
     path: `/template/${encodeURIComponent(seller.template)}`,

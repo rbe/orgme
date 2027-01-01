@@ -9,11 +9,11 @@ import { DEMO_ENTITIES } from "./demoWorld.ts";
 
 /** Every subsystem. `make run` leaves out one whose image is not built. */
 const SUBSYSTEMS = [
-  { name: "dashboard" },
-  { name: "ernaehrung" },
+  { name: "bookmarks" },
+  { name: "foodie" },
   { name: "erechnung" },
   { name: "finance" },
-  { name: "odisee26", url: "https://127.0.0.1:8080/odisee" },
+  { name: "odisee", url: "https://127.0.0.1:8080/odisee" },
   { name: "reelbox" },
   { name: "emailtodisk" },
 ];

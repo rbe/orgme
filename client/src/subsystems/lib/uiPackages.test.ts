@@ -16,8 +16,8 @@ describe("UI_PACKAGES", () => {
 
 describe("subsystemTitle", () => {
   it("is in the language of OrgMe, and the name without a UI package", () => {
-    expect(subsystemTitle("ernaehrung", "de")).toBe("Ernährung");
-    expect(subsystemTitle("ernaehrung", "en")).not.toBe("Ernährung");
-    expect(subsystemTitle("odisee26", "en")).toBe("odisee26");
+    expect(subsystemTitle("finance", "de")).toBe("Finanzen");
+    expect(subsystemTitle("finance", "en")).not.toBe("Finanzen");
+    expect(subsystemTitle("odisee", "en")).toBe("odisee");
   });
 });

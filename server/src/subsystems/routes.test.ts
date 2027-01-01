@@ -45,7 +45,7 @@ function listen(
 }
 
 /** A subsystem of the contract that asks for TOKEN on every route. */
-function fakeDashboard(seen: Seen): express.Express {
+function fakeBookmarks(seen: Seen): express.Express {
   const app = express();
   app.use((req, res, next) => {
     seen.authorization = req.headers.authorization;
@@ -63,13 +63,13 @@ function fakeDashboard(seen: Seen): express.Express {
   });
   app.get("/health", (_req, res) => {
     res.json({
-      name: "dashboard",
+      name: "bookmarks",
       version: "1.2.3",
       contract: 4,
       tools: true,
     });
   });
-  app.get("/api/dashboard", (_req, res) => {
+  app.get("/api/board", (_req, res) => {
     res.set("ETag", '"v7"').type("text/markdown").send("# Board\n");
   });
   app.get("/api/media", (req, res) => {
@@ -87,7 +87,7 @@ function fakeDashboard(seen: Seen): express.Express {
     res.type("text/plain").write("part of a body");
     setTimeout(() => res.socket?.destroy(), 20);
   });
-  app.put("/api/dashboard", express.text({ type: "*/*" }), (req, res) => {
+  app.put("/api/board", express.text({ type: "*/*" }), (req, res) => {
     seen.body = req.body as string;
     seen.contentLength = req.headers["content-length"];
     seen.transferEncoding = req.headers["transfer-encoding"];
@@ -108,26 +108,26 @@ describe("the OrgMe shell and its subsystems", () => {
       JSON.stringify(list),
     );
   const writeToken = (token: string) => {
-    fs.mkdirSync(path.join(dataRoot, "dashboard"), { recursive: true });
-    fs.writeFileSync(path.join(dataRoot, "dashboard", "token"), `${token}\n`, {
+    fs.mkdirSync(path.join(dataRoot, "bookmarks"), { recursive: true });
+    fs.writeFileSync(path.join(dataRoot, "bookmarks", "token"), `${token}\n`, {
       mode: 0o600,
     });
   };
-  const startDashboard = async (seen: Seen) => {
-    return startHttps(fakeDashboard(seen));
+  const startBookmarks = async (seen: Seen) => {
+    return startHttps(fakeBookmarks(seen));
   };
   /** Starts `app` with HTTPS and puts its certificate in the file that OrgMe trusts. */
   const startHttps = async (app: express.Express) => {
     const { server, origin, cert } = await listenHttps(app);
     others.push(server);
-    writeSubsystemCertificate(dataRoot, "dashboard", cert);
+    writeSubsystemCertificate(dataRoot, "bookmarks", cert);
     return origin;
   };
   /** An address where nothing listens: a server that was started and closed again. */
   const deadOrigin = async () => {
     const { server, origin, cert } = await listenHttps(express());
     await new Promise((r) => server.close(r));
-    writeSubsystemCertificate(dataRoot, "dashboard", cert);
+    writeSubsystemCertificate(dataRoot, "bookmarks", cert);
     return origin;
   };
   const getList = async () => {
@@ -167,16 +167,16 @@ describe("the OrgMe shell and its subsystems", () => {
   });
 
   it("shows a listed subsystem that does not answer as not started, with how to start it", async () => {
-    writeList({ subsystems: [{ name: "dashboard", url: await deadOrigin() }] });
+    writeList({ subsystems: [{ name: "bookmarks", url: await deadOrigin() }] });
     const { text } = await getList();
     expect(JSON.parse(text)).toEqual({
       subsystems: [
         {
-          name: "dashboard",
+          name: "bookmarks",
           state: "not-started",
           version: null,
           detail: null,
-          startHint: "Im Repository rbe/dashboard mit „make run“ starten.",
+          startHint: "Im Repository rbe/bookmarks mit „make run“ starten.",
           exports: false,
           imports: false,
           tools: false,
@@ -188,13 +188,13 @@ describe("the OrgMe shell and its subsystems", () => {
   it("shows a subsystem as started when GET /health answers with the token of its token file", async () => {
     const seen: Seen = {};
     writeList({
-      subsystems: [{ name: "dashboard", url: await startDashboard(seen) }],
+      subsystems: [{ name: "bookmarks", url: await startBookmarks(seen) }],
     });
     writeToken(TOKEN);
     const { text } = await getList();
     const [entry] = JSON.parse(text).subsystems;
     expect(entry).toMatchObject({
-      name: "dashboard",
+      name: "bookmarks",
       state: "started",
       version: "1.2.3",
       tools: true,
@@ -203,38 +203,38 @@ describe("the OrgMe shell and its subsystems", () => {
     expect(text).not.toContain(TOKEN);
   });
 
-  it("asks GET /health and forwards below the path of a url, as odisee26 needs for /odisee", async () => {
+  it("asks GET /health and forwards below the path of a url, as odisee needs for /odisee", async () => {
     const seen: Seen = {};
     const outer = express();
-    outer.use("/odisee", fakeDashboard(seen));
+    outer.use("/odisee", fakeBookmarks(seen));
     const origin = await startHttps(outer);
-    writeList({ subsystems: [{ name: "dashboard", url: `${origin}/odisee` }] });
+    writeList({ subsystems: [{ name: "bookmarks", url: `${origin}/odisee` }] });
     writeToken(TOKEN);
 
     const [entry] = JSON.parse((await getList()).text).subsystems;
     const forwarded = await fetch(
-      `${orgMeUrl}/api/subsystems/dashboard/api/dashboard?x=1`,
+      `${orgMeUrl}/api/subsystems/bookmarks/api/board?x=1`,
     );
 
     expect(entry).toMatchObject({ state: "started", version: "1.2.3" });
     expect(forwarded.status).toBe(200);
     expect(await forwarded.text()).toBe("# Board\n");
-    expect(seen.url).toBe("/api/dashboard?x=1");
+    expect(seen.url).toBe("/api/board?x=1");
   });
 
   it("names the token file when the subsystem refuses the token", async () => {
     writeList({
-      subsystems: [{ name: "dashboard", url: await startDashboard({}) }],
+      subsystems: [{ name: "bookmarks", url: await startBookmarks({}) }],
     });
     writeToken("b".repeat(64));
     const [entry] = JSON.parse((await getList()).text).subsystems;
     expect(entry.state).toBe("error");
-    expect(entry.detail).toContain("dashboard/token");
+    expect(entry.detail).toContain("bookmarks/token");
   });
 
   it("refuses a list with an address that is not on this machine, and names the file", async () => {
     writeList({
-      subsystems: [{ name: "dashboard", url: "https://example.org:4173" }],
+      subsystems: [{ name: "bookmarks", url: "https://example.org:4173" }],
     });
     const expectLogged = expectServerErrorLog();
     const { status, text } = await getList();
@@ -253,11 +253,11 @@ describe("the OrgMe shell and its subsystems", () => {
   it("forwards a GET with its query and sends the token, not the cookie of the browser", async () => {
     const seen: Seen = {};
     writeList({
-      subsystems: [{ name: "dashboard", url: await startDashboard(seen) }],
+      subsystems: [{ name: "bookmarks", url: await startBookmarks(seen) }],
     });
     writeToken(TOKEN);
     const answer = await fetch(
-      `${orgMeUrl}/api/subsystems/dashboard/api/dashboard?x=1`,
+      `${orgMeUrl}/api/subsystems/bookmarks/api/board?x=1`,
       {
         headers: { cookie: "session=1", authorization: "Bearer from-the-page" },
       },
@@ -266,7 +266,7 @@ describe("the OrgMe shell and its subsystems", () => {
     expect(answer.headers.get("content-type")).toContain("text/markdown");
     expect(answer.headers.get("etag")).toBe('"v7"');
     expect(await answer.text()).toBe("# Board\n");
-    expect(seen.url).toBe("/api/dashboard?x=1");
+    expect(seen.url).toBe("/api/board?x=1");
     expect(seen.authorization).toBe(`Bearer ${TOKEN}`);
     expect(seen.cookie).toBeUndefined();
   });
@@ -274,12 +274,12 @@ describe("the OrgMe shell and its subsystems", () => {
   it("forwards a PUT body with every byte and passes the status of the subsystem", async () => {
     const seen: Seen = {};
     writeList({
-      subsystems: [{ name: "dashboard", url: await startDashboard(seen) }],
+      subsystems: [{ name: "bookmarks", url: await startBookmarks(seen) }],
     });
     writeToken(TOKEN);
     const body = "# Board\n\n- [Link](https://example.org) ü\n";
     const answer = await fetch(
-      `${orgMeUrl}/api/subsystems/dashboard/api/dashboard`,
+      `${orgMeUrl}/api/subsystems/bookmarks/api/board`,
       {
         method: "PUT",
         headers: { "content-type": "text/markdown" },
@@ -295,12 +295,12 @@ describe("the OrgMe shell and its subsystems", () => {
   it("forwards a body with a Content-Length and not chunked", async () => {
     const seen: Seen = {};
     writeList({
-      subsystems: [{ name: "dashboard", url: await startDashboard(seen) }],
+      subsystems: [{ name: "bookmarks", url: await startBookmarks(seen) }],
     });
     writeToken(TOKEN);
     const body = '{"window":"2024-01"} ü';
     const answer = await fetch(
-      `${orgMeUrl}/api/subsystems/dashboard/api/dashboard`,
+      `${orgMeUrl}/api/subsystems/bookmarks/api/board`,
       { method: "PUT", headers: { "content-type": "application/json" }, body },
     );
     expect(answer.status).toBe(204);
@@ -313,11 +313,11 @@ describe("the OrgMe shell and its subsystems", () => {
   it("forwards a range request and the part of the file", async () => {
     const seen: Seen = {};
     writeList({
-      subsystems: [{ name: "dashboard", url: await startDashboard(seen) }],
+      subsystems: [{ name: "bookmarks", url: await startBookmarks(seen) }],
     });
     writeToken(TOKEN);
     const answer = await fetch(
-      `${orgMeUrl}/api/subsystems/dashboard/api/media`,
+      `${orgMeUrl}/api/subsystems/bookmarks/api/media`,
       { headers: { range: "bytes=2-4" } },
     );
     expect(answer.status).toBe(206);
@@ -329,13 +329,13 @@ describe("the OrgMe shell and its subsystems", () => {
   it("lists the other subsystems when the certificate of one cannot be read", async () => {
     writeList({
       subsystems: [
-        { name: "dashboard", url: await startDashboard({}) },
-        { name: "ernaehrung" },
+        { name: "bookmarks", url: await startBookmarks({}) },
+        { name: "foodie" },
       ],
     });
     writeToken(TOKEN);
     // A folder where the certificate file should be cannot be read as a file.
-    fs.mkdirSync(path.join(dataRoot, "ernaehrung", "tls", "cert.pem"), {
+    fs.mkdirSync(path.join(dataRoot, "foodie", "tls", "cert.pem"), {
       recursive: true,
     });
     const { status, text } = await getList();
@@ -344,16 +344,16 @@ describe("the OrgMe shell and its subsystems", () => {
       subsystems: { name: string; state: string; detail: string | null }[];
     };
     expect(list.subsystems.map((s) => [s.name, s.state])).toEqual([
-      ["dashboard", "started"],
-      ["ernaehrung", "error"],
+      ["bookmarks", "started"],
+      ["foodie", "error"],
     ]);
     expect(list.subsystems[1].detail).toBe(
-      "Cannot read the certificate file ernaehrung/tls/cert.pem",
+      "Cannot read the certificate file foodie/tls/cert.pem",
     );
   });
 
   it("answers 404 with the error body for a subsystem that is not listed", async () => {
-    const answer = await fetch(`${orgMeUrl}/api/subsystems/dashboard/health`);
+    const answer = await fetch(`${orgMeUrl}/api/subsystems/bookmarks/health`);
     expect(answer.status).toBe(404);
     expect(((await answer.json()) as { error: string }).error).toContain(
       "subsystems.json",
@@ -361,31 +361,31 @@ describe("the OrgMe shell and its subsystems", () => {
   });
 
   it("answers 502 with the error body when the listed subsystem does not answer", async () => {
-    writeList({ subsystems: [{ name: "dashboard", url: await deadOrigin() }] });
-    const answer = await fetch(`${orgMeUrl}/api/subsystems/dashboard/health`);
+    writeList({ subsystems: [{ name: "bookmarks", url: await deadOrigin() }] });
+    const answer = await fetch(`${orgMeUrl}/api/subsystems/bookmarks/health`);
     expect(answer.status).toBe(502);
     expect(await answer.json()).toEqual({
-      error: "Das Subsystem dashboard ist nicht gestartet",
+      error: "Das Subsystem bookmarks ist nicht gestartet",
     });
   });
 
   it("answers 502 when the certificate file of the subsystem does not exist, and does not call it", async () => {
     const seen: Seen = {};
-    const origin = await startDashboard(seen);
-    fs.rmSync(path.join(dataRoot, "dashboard", "tls"), { recursive: true });
-    writeList({ subsystems: [{ name: "dashboard", url: origin }] });
+    const origin = await startBookmarks(seen);
+    fs.rmSync(path.join(dataRoot, "bookmarks", "tls"), { recursive: true });
+    writeList({ subsystems: [{ name: "bookmarks", url: origin }] });
     writeToken(TOKEN);
-    const answer = await fetch(`${orgMeUrl}/api/subsystems/dashboard/health`);
+    const answer = await fetch(`${orgMeUrl}/api/subsystems/bookmarks/health`);
     expect(answer.status).toBe(502);
     expect(seen.url).toBeUndefined();
   });
 
   it("keeps running when a subsystem breaks off in the middle of a body", async () => {
     writeList({
-      subsystems: [{ name: "dashboard", url: await startDashboard({}) }],
+      subsystems: [{ name: "bookmarks", url: await startBookmarks({}) }],
     });
     writeToken(TOKEN);
-    await fetch(`${orgMeUrl}/api/subsystems/dashboard/api/broken`)
+    await fetch(`${orgMeUrl}/api/subsystems/bookmarks/api/broken`)
       .then((a) => a.text())
       .catch(() => "broken off");
     const answer = await fetch(`${orgMeUrl}/api/subsystems`);
@@ -395,10 +395,10 @@ describe("the OrgMe shell and its subsystems", () => {
   it("reports an error when GET /health does not follow the contract", async () => {
     const app = express();
     app.get("/health", (_req, res) => {
-      res.json({ name: "dashboard", version: "0.9.0", contract: 1 });
+      res.json({ name: "bookmarks", version: "0.9.0", contract: 1 });
     });
     const origin = await startHttps(app);
-    writeList({ subsystems: [{ name: "dashboard", url: origin }] });
+    writeList({ subsystems: [{ name: "bookmarks", url: origin }] });
     const [entry] = JSON.parse((await getList()).text).subsystems;
     expect(entry).toMatchObject({ state: "error", version: "0.9.0" });
     expect(entry.detail).toContain("Vertrag 1");
@@ -422,10 +422,10 @@ describe("the OrgMe shell and its subsystems", () => {
       res.json({});
     });
     writeList({
-      subsystems: [{ name: "dashboard", url: await startHttps(app) }],
+      subsystems: [{ name: "bookmarks", url: await startHttps(app) }],
     });
     const headersOf = async (route: string) =>
-      (await fetch(`${orgMeUrl}/api/subsystems/dashboard${route}`)).headers;
+      (await fetch(`${orgMeUrl}/api/subsystems/bookmarks${route}`)).headers;
 
     const mail = await headersOf("/mail");
     expect(mail.get("content-security-policy")).toBe(
@@ -451,7 +451,7 @@ describe("the OrgMe shell and its subsystems", () => {
     app.get("/slow-head", (_req, res) => {
       setTimeout(() => res.end("late"), 500);
     });
-    const entry = { name: "dashboard" as const, origin: await startHttps(app) };
+    const entry = { name: "bookmarks" as const, origin: await startHttps(app) };
     const proxy = express();
     proxy.use((req, res) => {
       void forwardToSubsystem(dataRoot, entry, req.url, req, res, 200);
@@ -467,11 +467,11 @@ describe("the OrgMe shell and its subsystems", () => {
   it("refuses a body without a length that is over the limit", async () => {
     const seen: Seen = {};
     writeList({
-      subsystems: [{ name: "dashboard", url: await startDashboard(seen) }],
+      subsystems: [{ name: "bookmarks", url: await startBookmarks(seen) }],
     });
     writeToken(TOKEN);
     const answer = await fetch(
-      `${orgMeUrl}/api/subsystems/dashboard/api/dashboard`,
+      `${orgMeUrl}/api/subsystems/bookmarks/api/board`,
       {
         method: "PUT",
         body: new Blob([Buffer.alloc(MAX_UNSIZED_BODY + 1)]).stream(),

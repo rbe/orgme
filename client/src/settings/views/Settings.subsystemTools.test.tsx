@@ -115,11 +115,11 @@ describe("Einstellungen — Werkzeuge von Subsystemen", () => {
   it("shows a switch without tools only while it is on, so that it can be turned off", async () => {
     renderSettings({ ...BASE, aiSubsystemTools: { reelbox: true } }, [
       sub("reelbox", false),
-      sub("dashboard", false),
+      sub("bookmarks", false),
       sub("erechnung", false, "not-started"),
     ]);
     await screen.findByRole("switch", { name: "Werkzeuge von reelbox" });
-    expect(screen.queryByLabelText("Werkzeuge von dashboard")).toBeNull();
+    expect(screen.queryByLabelText("Werkzeuge von bookmarks")).toBeNull();
     expect(screen.queryByLabelText("Werkzeuge von erechnung")).toBeNull();
   });
 

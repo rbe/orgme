@@ -23,11 +23,11 @@ const SETTINGS = { meName: "Ich", meId: "me", mcpServers: [] };
 const NOT_STARTED: SubsystemList = {
   subsystems: [
     {
-      name: "dashboard",
+      name: "bookmarks",
       state: "not-started",
       version: null,
       detail: null,
-      startHint: "Im Repository rbe/dashboard mit „make run“ starten.",
+      startHint: "Im Repository rbe/bookmarks mit „make run“ starten.",
       exports: false,
       imports: false,
       tools: false,
@@ -90,28 +90,28 @@ describe("OrgMe as shell", () => {
   it("shows the OrgMe group and one group for a listed subsystem without a UI package", async () => {
     stubApi(() =>
       answer(200, {
-        subsystems: [{ ...NOT_STARTED.subsystems[0], name: "odisee26" }],
+        subsystems: [{ ...NOT_STARTED.subsystems[0], name: "odisee" }],
       }),
     );
     renderShell("/today");
-    const group = await screen.findByRole("group", { name: "odisee26" });
+    const group = await screen.findByRole("group", { name: "odisee" });
     expect(group.textContent).toContain("Nicht gestartet");
     expect(screen.getByRole("group", { name: "OrgMe" })).toBeTruthy();
     expect(
-      screen.getByRole("link", { name: "odisee26: Nicht gestartet" }),
+      screen.getByRole("link", { name: "odisee: Nicht gestartet" }),
     ).toBeTruthy();
   });
 
   it("names how to start a subsystem that does not answer", async () => {
     stubApi(() => answer(200, NOT_STARTED));
-    renderShell("/subsystems/dashboard");
+    renderShell("/subsystems/bookmarks");
     expect(
       await screen.findByText(
-        "Im Repository rbe/dashboard mit „make run“ starten.",
+        "Im Repository rbe/bookmarks mit „make run“ starten.",
       ),
     ).toBeTruthy();
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
-      "dashboard",
+      "bookmarks",
     );
   });
 
@@ -123,7 +123,7 @@ describe("OrgMe as shell", () => {
         ? answer(200, NOT_STARTED)
         : answer(500, { error: "kaputt" });
     });
-    renderShell("/subsystems/dashboard");
+    renderShell("/subsystems/bookmarks");
     await screen.findByText(/make run/);
     act(() => chooseLanguage("en"));
     fireEvent.click(screen.getByRole("button", { name: "Check again" }));
@@ -139,7 +139,7 @@ describe("OrgMe as shell", () => {
         ? answer(500, { error: "Die Datei subsystems.json ist kaputt" })
         : answer(200, NOT_STARTED);
     });
-    renderShell("/subsystems/dashboard");
+    renderShell("/subsystems/bookmarks");
     expect(await screen.findByText(/subsystems\.json ist kaputt/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Erneut prüfen" }));
     expect(await screen.findByText(/make run/)).toBeTruthy();

@@ -21,8 +21,8 @@ make dev
 - **Sign-in** — `make run` and `make dev` print a link that is valid for 10 minutes. Open it once in each browser, which then stays signed in until 90 days after its last use. See [Sign in](#sign-in).
 - **Language** — OrgMe and the pages of its subsystems are in German and in English. Press **EN** at the top right, or **English** in the menu on a phone. The browser keeps the choice.
 - **AI** — `make run` also starts the AI service of [rbe/orgme-ai](https://github.com/rbe/orgme-ai) from its local image. Build it once with `make setup` and `make build` in the checkout of that repository. Then set the AI in OrgMe under Einstellungen → KI-Einstellungen. The settings and the keys are in **`~/.config/orgme-ai`**, not in the data root. Without the image, OrgMe works without AI ([ADR-0007](docs/adr/ADR-0007.md) decision 9).
-- **Subsystems** — `subsystems.json` in the data root lists the subsystems that OrgMe shows and starts, for example `{ "subsystems": [{ "name": "finance" }, { "name": "dashboard" }] }`. Finanzen is the subsystem `finance` of [rbe/finance](https://github.com/rbe/finance) since 2026-12-31. It reads the folder `finance/` of the data root as it is. Without the entry, OrgMe shows no Finanzen. The launcher of `make install` starts no subsystem.
-- **Assistant and subsystems** — The assistant uses a subsystem only after you turn on „Werkzeuge von <name>“ in Einstellungen → KI-Assistent. The switch is there for each started subsystem that has tools: dashboard, reelbox, emailtodisk, ernaehrung, erechnung, finance, and odisee26. With erechnung on, the assistant can also write an invoice draft and mark an invoice as sent. It asks only for what OrgMe does not know, such as a new buyer and the service period. The PDF needs the template (.ott) that you upload to the sender in Einstellungen. The sent mark is final. The text above the chat names the subsystems that are on. The descriptions of the tools take much room in the model: those of OrgMe and ernaehrung have about 24,000 characters, finance adds about 12,000, and dashboard, erechnung, and odisee26 together add about 14,000. Turn on only what you use. Give a local model a context of 32,000 tokens or more. Ollama takes the length from `OLLAMA_CONTEXT_LENGTH`.
+- **Subsystems** — `subsystems.json` in the data root lists the subsystems that OrgMe shows and starts, for example `{ "subsystems": [{ "name": "finance" }, { "name": "bookmarks" }] }`. Finanzen is the subsystem `finance` of [rbe/finance](https://github.com/rbe/finance) since 2026-12-31. It reads the folder `finance/` of the data root as it is. Without the entry, OrgMe shows no Finanzen. The launcher of `make install` starts no subsystem.
+- **Assistant and subsystems** — The assistant uses a subsystem only after you turn on „Werkzeuge von <name>“ in Einstellungen → KI-Assistent. The switch is there for each started subsystem that has tools: bookmarks, reelbox, emailtodisk, foodie, erechnung, finance, and odisee. With erechnung on, the assistant can also write an invoice draft and mark an invoice as sent. It asks only for what OrgMe does not know, such as a new buyer and the service period. The PDF needs the template (.ott) that you upload to the sender in Einstellungen. The sent mark is final. The text above the chat names the subsystems that are on. The descriptions of the tools take much room in the model: those of OrgMe and foodie have about 24,000 characters, finance adds about 12,000, and bookmarks, erechnung, and odisee together add about 14,000. Turn on only what you use. Give a local model a context of 32,000 tokens or more. Ollama takes the length from `OLLAMA_CONTEXT_LENGTH`.
 - **Reminders** — the page Heute lists overdue tasks, what is due today, and the follow-ups that are due. Einstellungen → Erinnerungen turns on one message of the browser a day, from 8:00 on, while OrgMe is open in a tab. Each browser has its own switch ([ADR-2027-01-01-z9a](docs/adr/ADR-2027-01-01-z9a.md)).
 - **iCloud calendar** — Einstellungen → iCloud-Kalender connects OrgMe with the calendars of Apple. You need an app password: sign in at [account.apple.com](https://account.apple.com), open the app passwords, and make one for OrgMe. Then choose the calendars that OrgMe reads, and the one that gets your new events. At the start no calendar gets new events. The button **Abgleichen** on the page Kalender syncs both ways, from 30 days back to 365 days ahead. Nothing else calls iCloud. When both sides changed an event, OrgMe shows both versions and you choose one. OrgMe shows each date of a series, each invitation, and each calendar without the right to write, and you change them in Apple Calendar. The password is in **`~/.config/orgme`**, or in the folder that `ORGME_SETTINGS_DIR` names, not in the data root ([ADR-2027-01-01-rs6](docs/adr/ADR-2027-01-01-rs6.md)).
 - **Container** — `make run` starts the Podman pod `orgme-pod` with OrgMe, the AI service, and the subsystems listed in `subsystems.json` of the data root, and publishes only [https://127.0.0.1:8444](https://127.0.0.1:8444) (port 8443 inside the container; host ports stay in 8000–8999, [ADR-0018](docs/adr/ADR-0018.md)). The certificate is under **`ORGME_DATADIR/tls/`**. OrgMe calls each subsystem with HTTPS only and trusts only the certificate in **`<data root>/<name>/tls/cert.pem`** of that subsystem ([ADR-0025](docs/adr/ADR-0025.md) decision 4).
@@ -68,6 +68,23 @@ make images ONLY="emailtodisk orgme-ai"   # only these checkouts
 
   Then print a link as [Sign in](#sign-in) says.
 
+### Move the data to the new names
+
+Since version 0.11.0, the subsystems `dashboard`, `ernaehrung`, and `odisee26` are `bookmarks`, `foodie`, and `odisee`. Move their data once, before you build the new images:
+
+1. Stop each pod and each program with `make stop`, and make a backup of the data root and of `~/.config/orgme-ai`.
+2. Give the checkouts beside this one the new folder names, and set their remote to the new address, such as `git remote set-url origin https://github.com/rbe/odisee.git`. Odisee takes the name of its image from that address.
+3. Look at the steps, and then run them:
+
+```bash
+make move-names           # prints the steps and changes nothing
+make move-names APPLY=1   # moves the data
+```
+
+4. Build the images with `make images PULL=1`, and run `make install` again in each checkout whose launcher you use.
+
+The command looks at `data/` of this checkout, or the folder in `DATA_DIR`, at the data root of the launcher, at the folders of the AI service, and at the launcher folders in `~/.local/share`. It stops when a folder with the new name exists. It deletes nothing. The old launchers `~/.local/bin/dashboard` and `~/.local/bin/ernaehrung` stay, and you can delete them.
+
 ## Demo data
 
 Use it to test by hand without your own data. It needs only Make and Podman.
@@ -78,7 +95,7 @@ make run DEMO=1     # starts the pod with it, in place of a running pod
 make run            # starts the pod with your own data again
 ```
 
-`make demo-data` also calls `make demo-data` in the checkouts of `rbe/dashboard`, `rbe/ernaehrung`, `rbe/erechnung`, `rbe/finance`, `rbe/odisee26`, `rbe/reelbox`, and `rbe/emailtodisk` that lie beside this one. For a checkout that is missing or has no such target, it prints one line and goes on. It never writes into a folder that has files and no marker file `.demo-data`. Another run deletes every change in the demo folder.
+`make demo-data` also calls `make demo-data` in the checkouts of `rbe/bookmarks`, `rbe/foodie`, `rbe/erechnung`, `rbe/finance`, `rbe/odisee`, `rbe/reelbox`, and `rbe/emailtodisk` that lie beside this one. For a checkout that is missing or has no such target, it prints one line and goes on. It never writes into a folder that has files and no marker file `.demo-data`. Another run deletes every change in the demo folder.
 
 All data belongs together: Alex Muster gets a new kitchen from Tom Berger, and writes invoices for photos and courses.
 
@@ -88,13 +105,13 @@ All data belongs together: Alex Muster gets a new kitchen from Tom Berger, and w
 | Finance                            | Twelve months of a checking account, a credit card, and a depot, with a rent rule. The last 7 days are not imported yet        |
 | Reelbox                            | Downloads with and without a transcript, to send to emailtodisk                                                                |
 | EmailToDisk                        | An archive of mails and chats with their summaries                                                                             |
-| Dashboard                          | A board with systems and links in four subjects                                                                                |
-| Ernährung                          | Six weeks of meals and symptoms with two patterns to find, and a food planner with two flats, two recipes, and three weeks     |
+| Bookmarks                          | A board with systems and links in four subjects                                                                                |
+| Foodie                             | Six weeks of meals and symptoms with two patterns to find, and a food planner with two flats, two recipes, and three weeks     |
 | Rechnungen                         | Two senders with a template each, two sent invoices (one is overdue), three drafts without a PDF, and one gap in the numbers   |
-| `build/demo/to-import/dashboard`   | Bookmarks of a browser. One is on the board already                                                                            |
-| `build/demo/to-import/ernaehrung`  | Older meals as CSV. One row is not valid on purpose                                                                            |
+| `build/demo/to-import/bookmarks`   | Bookmarks of a browser. One is on the board already                                                                            |
+| `build/demo/to-import/foodie`      | Older meals as CSV. One row is not valid on purpose                                                                            |
 | `build/demo/to-import/erechnung`   | The invoice TB-117 as a ZUGFeRD PDF, and a PDF without XML                                                                     |
-| `build/demo/to-import/odisee26`    | The two invoice templates, to upload one in the settings of the invoices                                                       |
+| `build/demo/to-import/odisee`      | The two invoice templates, to upload one in the settings of the invoices                                                       |
 | `build/demo/to-import/finance`     | The latest bank files. They overlap the stored bookings by 7 days. `girokonto-abgeschnitten.xml` is damaged on purpose         |
 | `build/demo/to-import/emailtodisk` | A chat with a voice message, and documents                                                                                     |
 

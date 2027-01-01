@@ -1,0 +1,252 @@
+// id: ADR-0025
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+const script = path.resolve(import.meta.dirname, "../scripts/move-names.sh");
+
+let home: string;
+const at = (...parts: string[]) => path.join(home, ...parts);
+
+function write(file: string, content: unknown, mode = 0o644): void {
+  fs.mkdirSync(path.dirname(at(file)), { recursive: true });
+  const text = typeof content === "string" ? content : JSON.stringify(content);
+  fs.writeFileSync(at(file), text, { mode });
+}
+
+const readJson = (file: string) =>
+  JSON.parse(fs.readFileSync(at(file), "utf8")) as Record<string, unknown>;
+
+/** Each file below the home folder with its content and mode. */
+function snapshot(): Record<string, string> {
+  const files = fs.readdirSync(home, { recursive: true, encoding: "utf8" });
+  return Object.fromEntries(
+    files
+      .filter((file) => fs.statSync(at(file)).isFile())
+      .map((file) => [
+        file,
+        `${fs.statSync(at(file)).mode} ${fs.readFileSync(at(file), "utf8")}`,
+      ]),
+  );
+}
+
+function moveNames(env: Record<string, string> = {}) {
+  const places = [
+    `data-root=${at("root")}`,
+    `data-root=${at("root")}`,
+    `ai-settings=${at("config")}`,
+    `ai-state=${at("state")}`,
+    `launcher=${at("share")}`,
+  ];
+  const run = spawnSync("sh", [script, ...places], {
+    encoding: "utf8",
+    env: { ...process.env, MOVE_NODE_IMAGE: "", MOVE_APPLY: "", ...env },
+  });
+  return { status: run.status, out: run.stdout, err: run.stderr };
+}
+
+const apply = () => moveNames({ MOVE_APPLY: "1" });
+
+beforeEach(() => {
+  home = fs.realpathSync(
+    fs.mkdtempSync(path.join(os.tmpdir(), "orgme-names-")),
+  );
+  write("root/subsystems.json", {
+    subsystems: [
+      { name: "dashboard" },
+      { name: "reelbox" },
+      { name: "odisee26", url: "https://127.0.0.1:8080/odisee" },
+    ],
+  });
+  // OrgMe stores the switches as JSON text.
+  write("root/settings.json", {
+    name: "Alex",
+    aiSubsystemTools: JSON.stringify({ ernaehrung: true, reelbox: false }),
+  });
+  write("root/dashboard/dashboard.md", "# Links\n");
+  write("root/dashboard/token", "c0ffee\n", 0o600);
+  write("root/ernaehrung/planer/persons.json", "[]");
+  write("root/odisee26/deploy/demo.ott", "template");
+  write("root/reelbox/token", "beef\n", 0o600);
+  write(
+    "config/settings.json",
+    {
+      local: null,
+      cloudApps: { orgme: true, ernaehrung: true, odisee26: false },
+    },
+    0o600,
+  );
+  write("state/orgme-pod/clients/ernaehrung/token", "aa\n", 0o600);
+  write("state/orgme-pod/clients/orgme/token", "bb\n", 0o600);
+  write("state/ernaehrung-pod/clients/ernaehrung/token", "cc\n", 0o600);
+  write("share/dashboard/dashboard.md", "# Own\n");
+  write("share/ernaehrung/tagebuch.json", "{}");
+  write("share/other/data", "x");
+});
+
+afterEach(() => fs.rmSync(home, { recursive: true }));
+
+describe("the move of the stored data to the new names", () => {
+  it("prints each step and changes nothing without MOVE_APPLY", () => {
+    const before = snapshot();
+    const { status, out } = moveNames();
+    expect(status).toBe(0);
+    expect(out).toContain(
+      `would rename ${at("root/dashboard")} to ${at("root/bookmarks")}`,
+    );
+    expect(out.match(/^would /gm)).toHaveLength(11);
+    expect(out).toContain("nothing was changed");
+    expect(snapshot()).toEqual(before);
+  });
+
+  it("moves folders, tokens, the list, and the switches, and loses no file", () => {
+    const before = snapshot();
+    expect(apply()).toMatchObject({ status: 0, err: "" });
+    expect(readJson("root/subsystems.json")).toEqual({
+      subsystems: [
+        { name: "bookmarks" },
+        { name: "reelbox" },
+        { name: "odisee", url: "https://127.0.0.1:8080/odisee" },
+      ],
+    });
+    expect(readJson("root/settings.json")).toEqual({
+      name: "Alex",
+      aiSubsystemTools: JSON.stringify({ foodie: true, reelbox: false }),
+    });
+    expect(readJson("config/settings.json")).toEqual({
+      local: null,
+      cloudApps: { orgme: true, foodie: true, odisee: false },
+    });
+    expect(fs.statSync(at("config/settings.json")).mode & 0o777).toBe(0o600);
+    const after = snapshot();
+    const copies = [
+      "root/subsystems.json",
+      "root/settings.json",
+      "config/settings.json",
+    ];
+    for (const file of copies)
+      expect(after[`${file}.before-names`]).toBe(before[file]);
+    const moved = {
+      "root/dashboard/dashboard.md": "root/bookmarks/dashboard.md",
+      "root/dashboard/token": "root/bookmarks/token",
+      "root/ernaehrung/planer/persons.json": "root/foodie/planer/persons.json",
+      "root/odisee26/deploy/demo.ott": "root/odisee/deploy/demo.ott",
+      "root/reelbox/token": "root/reelbox/token",
+      "state/orgme-pod/clients/ernaehrung/token":
+        "state/orgme-pod/clients/foodie/token",
+      "state/orgme-pod/clients/orgme/token":
+        "state/orgme-pod/clients/orgme/token",
+      "state/ernaehrung-pod/clients/ernaehrung/token":
+        "state/foodie-pod/clients/foodie/token",
+      "share/dashboard/dashboard.md": "share/bookmarks/dashboard.md",
+      "share/ernaehrung/tagebuch.json": "share/foodie/tagebuch.json",
+      "share/other/data": "share/other/data",
+    };
+    for (const [from, to] of Object.entries(moved))
+      expect(after[to]).toBe(before[from]);
+    expect(Object.keys(after)).toHaveLength(
+      Object.keys(before).length + copies.length,
+    );
+  });
+
+  it("finds nothing to do in a second run", () => {
+    apply();
+    const before = snapshot();
+    const { status, out } = apply();
+    expect(status).toBe(0);
+    expect(out).toContain("nothing to do");
+    expect(snapshot()).toEqual(before);
+  });
+
+  it("finishes the rest after a stop in the middle", () => {
+    fs.renameSync(at("root/dashboard"), at("root/bookmarks"));
+    expect(apply().status).toBe(0);
+    expect(fs.existsSync(at("root/foodie/planer/persons.json"))).toBe(true);
+  });
+
+  it.each([
+    ["an empty folder with the new name", "root/foodie/.keep", ""],
+    [
+      "a copy of an earlier run",
+      "root/settings.json.before-names",
+      "older text",
+    ],
+    [
+      "a list with both names",
+      "root/subsystems.json",
+      { subsystems: [{ name: "dashboard" }, { name: "bookmarks" }] },
+    ],
+    ["a file that is no JSON", "config/settings.json", '{ "apiKey": "invented'],
+  ])("changes nothing when it finds %s", (_case, file, content) => {
+    write(file, content);
+    const before = snapshot();
+    const { status, err } = apply();
+    expect(status).toBe(1);
+    expect(err).toContain("problem: ");
+    expect(err).toContain("nothing was changed");
+    expect(err).not.toContain("invented");
+    expect(snapshot()).toEqual(before);
+  });
+
+  it("names every problem at once", () => {
+    write("root/bookmarks/x", "");
+    write("share/foodie/x", "");
+    expect(apply().err.match(/^problem: /gm)).toHaveLength(2);
+  });
+
+  it("leaves out a folder that does not exist", () => {
+    fs.rmSync(at("share"), { recursive: true });
+    const { status, out } = apply();
+    expect(status).toBe(0);
+    expect(out).toContain(`left out, no such folder: ${at("share")}`);
+  });
+});
+
+describe("the move of the names in Podman", () => {
+  const fakePodman = [
+    "#!/bin/sh",
+    'if [ "$1" = ps ]; then printf "%s\\n" $RUNNING; exit 0; fi',
+    'for a in "$@"; do printf "%s\\n" "$a"; done',
+    "",
+  ].join("\n");
+
+  function inPodman(running: string) {
+    write("bin/podman", fakePodman, 0o755);
+    return moveNames({
+      MOVE_NODE_IMAGE: "node:24",
+      RUNNING: running,
+      PATH: `${at("bin")}:${process.env.PATH}`,
+    });
+  }
+
+  it.each(["orgme", "orgme-pod-foodie", "dashboard", "emailtodisk-pod-ai"])(
+    "stops while the container %s runs",
+    (name) => {
+      const { status, err } = inPodman(`postgres ${name}`);
+      expect(status).toBe(1);
+      expect(err).toContain(name);
+      expect(err).not.toContain("postgres");
+    },
+  );
+
+  it("mounts each folder once, under its own path, before the image", () => {
+    const { status, out } = inPodman("postgres");
+    expect(status).toBe(0);
+    const args = out.trim().split("\n");
+    const image = args.indexOf("node:24");
+    const folders = ["root", "config", "state", "share"].map((f) => at(f));
+    expect(args.slice(0, image).filter((a) => a.startsWith(home))).toEqual(
+      folders.map((folder) => `${folder}:${folder}`),
+    );
+    expect(args.slice(image + 1)).toEqual([
+      "node",
+      "/scripts/move-names.mjs",
+      `data-root=${at("root")}`,
+      `ai-settings=${at("config")}`,
+      `ai-state=${at("state")}`,
+      `launcher=${at("share")}`,
+    ]);
+  });
+});

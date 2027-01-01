@@ -1,5 +1,5 @@
 /**
- * The request of rbe/odisee26 that fills the template of a seller with an
+ * The request of rbe/odisee that fills the template of a seller with an
  * invoice JSON (ADR-2026-12-19-pr2 decision 3): each scalar is a user field
  * named by its path, and the lines fill the text table `lines` from row 2.
  */

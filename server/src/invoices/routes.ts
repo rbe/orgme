@@ -1,7 +1,7 @@
 /**
  * `/api/invoices`: the sellers, the template upload, and the invoices of
  * OrgMe (ADR-2026-12-19-pr2). Only the OrgMe server calls rbe/erechnung and
- * rbe/odisee26 (ADR-0025 decision 4).
+ * rbe/odisee (ADR-0025 decision 4).
  */
 
 import express, {

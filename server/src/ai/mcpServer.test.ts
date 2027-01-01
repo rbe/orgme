@@ -85,7 +85,7 @@ afterEach(() => {
 });
 
 const makeDocument: SubsystemTool = {
-  entry: { name: "odisee26", origin: "https://127.0.0.1:8080/odisee" },
+  entry: { name: "odisee", origin: "https://127.0.0.1:8080/odisee" },
   tool: {
     name: "make_document",
     description: "Makes a document.",
@@ -106,7 +106,7 @@ async function documentFrom(name: string, items: SubsystemTool[]) {
   return tool.invoke({ name });
 }
 
-describe("the document tool of odisee26", () => {
+describe("the document tool of odisee", () => {
   it("makes no document from the invoice template of a seller while the invoice tools are there", async () => {
     const { getStore } = await import("../core/store.ts");
     getStore().setSetting(

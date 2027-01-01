@@ -1,7 +1,7 @@
 /**
  * Invoices of OrgMe (ADR-2026-12-19-pr2). The field names are those of the
  * invoice JSON of rbe/erechnung (its `TemplateFields`), so the same names
- * reach the odisee26 template.
+ * reach the odisee template.
  */
 
 /** The seller of one tenant digit, kept in the setting `invoiceSellers` (decision 1). */
@@ -18,7 +18,7 @@ export interface InvoiceSeller {
   iban: string;
   bic: string;
   smallBusiness: boolean;
-  /** Name of the odisee26 template of this seller. */
+  /** Name of the odisee template of this seller. */
   template: string;
 }
 

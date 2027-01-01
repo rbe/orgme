@@ -27,11 +27,11 @@ describe("subsystems.json and the token file", () => {
     fs.writeFileSync(
       path.join(dataRoot, "subsystems.json"),
       JSON.stringify({
-        subsystems: [{ name: "dashboard" }, { name: "emailtodisk" }],
+        subsystems: [{ name: "bookmarks" }, { name: "emailtodisk" }],
       }),
     );
     expect(readSubsystemList(dataRoot)).toEqual([
-      { name: "dashboard", origin: "https://127.0.0.1:4173" },
+      { name: "bookmarks", origin: "https://127.0.0.1:4173" },
       { name: "emailtodisk", origin: "https://127.0.0.1:8447" },
     ]);
   });
@@ -66,18 +66,16 @@ describe("subsystems.json and the token file", () => {
     expect(loopbackAddress("not a url")).toBeNull();
   });
 
-  it("keeps the path of a url, so odisee26 answers below /odisee", () => {
+  it("keeps the path of a url, so odisee answers below /odisee", () => {
     fs.writeFileSync(
       path.join(dataRoot, "subsystems.json"),
       JSON.stringify({
-        subsystems: [
-          { name: "odisee26", url: "https://127.0.0.1:8080/odisee" },
-        ],
+        subsystems: [{ name: "odisee", url: "https://127.0.0.1:8080/odisee" }],
       }),
     );
     const [entry] = readSubsystemList(dataRoot);
     expect(entry).toEqual({
-      name: "odisee26",
+      name: "odisee",
       origin: "https://127.0.0.1:8080",
       path: "/odisee",
     });
@@ -90,21 +88,21 @@ describe("subsystems.json and the token file", () => {
       file,
       JSON.stringify({
         subsystems: [
-          { name: "dashboard" },
-          { name: "odisee26", url: "http://localhost:8080/odisee" },
+          { name: "bookmarks" },
+          { name: "odisee", url: "http://localhost:8080/odisee" },
         ],
       }),
     );
     expect(() => readSubsystemList(dataRoot)).toThrow(
-      /hat einen unerwarteten Inhalt \(Eintrag 2 \(odisee26\): url muss mit https:\/\/ beginnen/,
+      /hat einen unerwarteten Inhalt \(Eintrag 2 \(odisee\): url muss mit https:\/\/ beginnen/,
     );
     expect(fs.readFileSync(file, "utf8")).toContain("http://localhost");
   });
 
   it("names an unknown name and a name listed twice", () => {
-    expect(subsystemListProblem({ subsystems: [{ name: "odisee" }] })).toMatch(
-      /^Eintrag 1: Name „odisee“ ist kein bekanntes Subsystem/,
-    );
+    expect(
+      subsystemListProblem({ subsystems: [{ name: "odisee26" }] }),
+    ).toMatch(/^Eintrag 1: Name „odisee26“ ist kein bekanntes Subsystem/);
     expect(
       subsystemListProblem({
         subsystems: [{ name: "reelbox" }, { name: "reelbox" }],
@@ -114,11 +112,11 @@ describe("subsystems.json and the token file", () => {
   });
 
   it("reads the token without the line feed, and no token when the file does not exist", () => {
-    expect(readSubsystemToken(dataRoot, "dashboard")).toBeNull();
-    fs.mkdirSync(path.join(dataRoot, "dashboard"));
-    fs.writeFileSync(path.join(dataRoot, "dashboard", "token"), "c0ffee\n", {
+    expect(readSubsystemToken(dataRoot, "bookmarks")).toBeNull();
+    fs.mkdirSync(path.join(dataRoot, "bookmarks"));
+    fs.writeFileSync(path.join(dataRoot, "bookmarks", "token"), "c0ffee\n", {
       mode: 0o600,
     });
-    expect(readSubsystemToken(dataRoot, "dashboard")).toBe("c0ffee");
+    expect(readSubsystemToken(dataRoot, "bookmarks")).toBe("c0ffee");
   });
 });

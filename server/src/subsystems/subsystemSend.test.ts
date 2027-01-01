@@ -339,7 +339,7 @@ describe("POST /api/subsystems/send", () => {
   it("answers 404 for a subsystem that is not listed and 400 for a wrong body", async () => {
     await startBoth();
     expect(
-      (await send({ from: "reelbox", to: "odisee26", paths: ["x"] })).status,
+      (await send({ from: "reelbox", to: "odisee", paths: ["x"] })).status,
     ).toBe(404);
     expect((await send({ from: "reelbox", to: "emailtodisk" })).status).toBe(
       400,

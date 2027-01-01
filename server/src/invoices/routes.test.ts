@@ -28,7 +28,7 @@ import type {
 
 /**
  * ADR-2026-12-19-pr2: OrgMe gets the number from rbe/erechnung, writes the
- * invoice JSON there, asks rbe/odisee26 for the PDF, and lets erechnung add
+ * invoice JSON there, asks rbe/odisee for the PDF, and lets erechnung add
  * the ZUGFeRD XML. Fake programs stand in for both.
  */
 
@@ -219,7 +219,7 @@ describe("/api/invoices", () => {
     if (withOdisee)
       list.push(
         await start(
-          "odisee26",
+          "odisee",
           fakeOdisee(odiseeRequests, templates, odiseeFails),
         ),
       );
@@ -486,7 +486,7 @@ describe("/api/invoices", () => {
       odiseeFails.now = true;
       const created = await run("create_invoice_draft", DRAFT);
       expect(created.pdf).toBeNull();
-      expect(created.problem).toContain("odisee26");
+      expect(created.problem).toContain("odisee");
     });
 
     it("is there only beside the tools of erechnung", () => {
@@ -505,7 +505,7 @@ describe("/api/invoices", () => {
     });
   });
 
-  it("creates an invoice: number from erechnung, JSON with totals, PDF from odisee26, XML from erechnung", async () => {
+  it("creates an invoice: number from erechnung, JSON with totals, PDF from odisee, XML from erechnung", async () => {
     await startPrograms();
     await call("PUT", "/sellers/1", SELLER);
 
@@ -615,7 +615,7 @@ describe("/api/invoices", () => {
     expect(odiseeRequests).toHaveLength(2);
   });
 
-  it("keeps the draft with its number when odisee26 fails, and renders it again on request", async () => {
+  it("keeps the draft with its number when odisee fails, and renders it again on request", async () => {
     await startPrograms();
     await call("PUT", "/sellers/1", SELLER);
     odiseeFails.now = true;
@@ -626,7 +626,7 @@ describe("/api/invoices", () => {
     expect(created.body).toEqual({
       number: "1010001",
       problem:
-        "PDF erzeugen bei odisee26 ist fehlgeschlagen (Status 503: No office instance is free).",
+        "PDF erzeugen bei odisee ist fehlgeschlagen (Status 503: No office instance is free).",
     });
     expect(erechnung.files.has("invoices/1010001.json")).toBe(true);
     expect(erechnung.files.has("invoices/1010001.pdf")).toBe(false);
@@ -656,7 +656,7 @@ describe("/api/invoices", () => {
     const created = await call("POST", "/", DRAFT);
     expect(created.body).toEqual({
       number: "1010001",
-      problem: "odisee26 steht nicht in subsystems.json.",
+      problem: "odisee steht nicht in subsystems.json.",
     });
     expect((await call("GET", "/")).body).toMatchObject({
       invoices: [{ number: "1010001", hasPdf: false }],
@@ -686,7 +686,7 @@ describe("/api/invoices", () => {
     expect(erechnung.last).toBe(0);
   });
 
-  it("stores an uploaded template as a new revision in odisee26", async () => {
+  it("stores an uploaded template as a new revision in odisee", async () => {
     await startPrograms();
     await call("PUT", "/sellers/1", SELLER);
     const odt = Buffer.from("PK odt bytes");
