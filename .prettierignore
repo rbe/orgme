@@ -10,25 +10,7 @@ package-lock.json
 # Skills that APM installs from rbe/ralfskills (apm.yml). They are not edited here.
 apm.lock.yaml
 apm_modules
-.claude/skills/r-plan
-.claude/skills/r-develop
-.claude/skills/r-review
-.claude/skills/r-release
-.claude/skills/r-record
-.claude/skills/r-project-report
-.claude/skills/r-project-setup
-.claude/skills/r-github-pipeline
-.claude/skills/r-node
-.claude/skills/r-security
-.claude/skills/r-privacy
-.claude/skills/r-api-design
-.claude/skills/r-component-upgrade
-.claude/skills/r-upgrade-node-components
-.claude/skills/r-observability
-.claude/skills/r-performance
-.claude/skills/r-skills-review
-.claude/skills/r-shell
-.claude/skills/r-ux-ui-design
+.claude/skills/r-*
 
 # The workflow file is a copy of the template of r-github-pipeline. make workflow-sync
 # writes it, so Prettier does not change it.
