@@ -4,7 +4,7 @@ title: The subsystems have the names bookmarks, foodie, and odisee
 adrs: [ADR-0006, ADR-0018, ADR-0022, ADR-0025, ADR-0026, ADR-0028, ADR-2026-12-19-pr2]
 skills: [r-plan, r-develop, r-review, r-record, r-node, r-shell, r-api-design, r-security, r-privacy, r-ux-ui-design, r-observability, r-performance]
 roadmap: []
-proposals: [P-4]
+proposals: []
 ---
 
 # The subsystems have the names bookmarks, foodie, and odisee
