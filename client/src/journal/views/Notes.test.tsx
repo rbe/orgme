@@ -1,4 +1,4 @@
-// id: ADR-0011 ADR-0026
+// id: ADR-0011 ADR-0026 ADR-2027-01-01-n4s
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   act,
@@ -13,10 +13,22 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Notes } from "./Notes.tsx";
 import type { Entry } from "../../core/lib/api.ts";
 
+vi.mock("../../ai/components/NoteAgentChat.tsx", () => ({
+  NoteAgentChat: ({
+    onApplyContent,
+  }: {
+    onApplyContent: (content: string) => void;
+  }) => (
+    <button type="button" onClick={() => onApplyContent("- [ ] Neuer Text")}>
+      Antwort nehmen
+    </button>
+  ),
+}));
+
 /**
  * „Notizen“ lists the note entries. A click expands a card, a second click
- * on its text opens the editor. „Speichern“ writes the text with
- * `PUT /api/entries/:id`, „Abbrechen“ closes the editor without a write.
+ * on its text opens the editor. The editor writes each change with
+ * `PUT /api/entries/:id`, and „Fertig“ closes it.
  */
 
 afterEach(() => {
@@ -90,34 +102,51 @@ async function openEditor() {
 }
 
 describe("Notes view: editing a note", () => {
-  it("saves the edited text with PUT /api/entries/:id when Speichern is clicked", async () => {
+  it("opens the editor with the answer of the assistant, and stores it", async () => {
     const calls = stubNotes([note({})]);
     renderNotes();
-    await openEditor();
+    fireEvent.click(await screen.findByRole("button", { name: /ausklappen$/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Agent" }));
+    fireEvent.click(screen.getByRole("button", { name: "Antwort nehmen" }));
+    expect(
+      await screen.findByRole("textbox", { name: "Notiz-Editor" }),
+    ).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Speichern" }));
+    // To close the card stores what still waits.
+    fireEvent.click(screen.getByRole("button", { name: /einklappen$/ }));
 
-    await waitFor(() =>
-      expect(calls.some((c) => c.method === "PUT")).toBe(true),
-    );
-    const put = calls.find((c) => c.method === "PUT");
-    expect(put?.url).toBe("/api/entries/n1");
-    expect(put?.body).toEqual({ content: "Alter Text" });
     await waitFor(() =>
       expect(
         screen.queryByRole("textbox", { name: "Notiz-Editor" }),
       ).toBeNull(),
     );
+    // The note stays a note while its editor is open, and becomes a task then.
+    const puts = calls.filter((c) => c.method === "PUT");
+    expect(puts[0].url).toBe("/api/entries/n1");
+    expect(puts[0].body).toMatchObject({
+      content: "- [ ] Neuer Text",
+      type: "note",
+      opened: { content: "Alter Text" },
+    });
+    await waitFor(() =>
+      expect(calls.filter((c) => c.method === "PUT")[1]?.body).toEqual({
+        type: "task",
+      }),
+    );
   });
 
-  it("closes the editor without a write when Abbrechen is clicked", async () => {
+  it("closes the editor without a write when nothing changed", async () => {
     const calls = stubNotes([note({})]);
     renderNotes();
     await openEditor();
 
-    fireEvent.click(screen.getByRole("button", { name: "Abbrechen" }));
+    fireEvent.click(screen.getByRole("button", { name: "Fertig" }));
 
-    expect(screen.queryByRole("textbox", { name: "Notiz-Editor" })).toBeNull();
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("textbox", { name: "Notiz-Editor" }),
+      ).toBeNull(),
+    );
     expect(calls.some((c) => c.method === "PUT")).toBe(false);
   });
 
@@ -129,10 +158,9 @@ describe("Notes view: editing a note", () => {
     expect(
       await screen.findByRole("textbox", { name: "Notiz-Editor" }),
     ).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Abbrechen" }));
-    expect(document.activeElement).toBe(
-      screen.getByRole("button", { name: "Bearbeiten" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Fertig" }));
+    const edit = await screen.findByRole("button", { name: "Bearbeiten" });
+    await waitFor(() => expect(document.activeElement).toBe(edit));
   });
 
   it("has the editor and its toolbar in English", async () => {

@@ -1,4 +1,5 @@
-import { useState, useRef, useMemo, type ReactNode } from "react";
+import { useState, useRef, type ReactNode, type RefObject } from "react";
+import { mayLeave, type Autosave } from "@rbe/orgme-ui";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   api,
@@ -26,20 +27,11 @@ import {
   Pencil,
   Trash2,
   X,
-  Sparkles,
   ArrowUpRight,
 } from "lucide-react";
-import { NoteAgentChat } from "../../ai/components/NoteAgentChat.tsx";
-import { NoteEditor, type NoteEditorHandle } from "./NoteEditor/index.tsx";
+import { EntryEditor } from "./EntryEditor.tsx";
 import { RepeatSelect } from "./RepeatSelect.tsx";
-import {
-  EventEditFields,
-  EventMeta,
-  eventChanges,
-  eventDraftOf,
-  eventErrors,
-  type EventErrors,
-} from "./EventFields.tsx";
+import { EventMeta } from "./EventFields.tsx";
 import { MarkdownDisplay } from "./NoteEditor/MarkdownDisplay.tsx";
 import { useLanguage, useTexts } from "../../core/lib/language.ts";
 import { ENTRY_CARD_TEXTS } from "../lib/entryCardTexts.ts";
@@ -51,16 +43,8 @@ interface Props {
   compact?: boolean;
   onExpand?: () => void;
   expandView?: boolean;
-}
-
-const TASK_RE = /^[-*]?\s*\[[ xX]?\]/m;
-const TODO_RE = /^todo:/im;
-const EVENT_RE = /^event:/im;
-
-function detectType(content: string): EntryType {
-  if (EVENT_RE.test(content)) return "event";
-  if (TASK_RE.test(content) || TODO_RE.test(content)) return "task";
-  return "note";
+  /** Lets the page around the card ask whether the open editor may go. */
+  saveRef?: RefObject<Autosave | null>;
 }
 
 const TYPE_ICON: Record<EntryType, ReactNode> = {
@@ -72,13 +56,6 @@ const TYPE_CYCLE: EntryType[] = ["note", "task", "event"];
 
 const PRIORITY_CYCLE: (Priority | null)[] = [null, "high", "medium", "low"];
 const COMPLEXITY_CYCLE: (Complexity | null)[] = [null, "low", "medium", "high"];
-
-/** True when a field that the editor writes differs from the opened entry. */
-function changedSince(opened: Entry, entry: Entry): boolean {
-  return (["content", "date", "time", "duration"] as const).some(
-    (field) => opened[field] !== entry[field],
-  );
-}
 
 function levelBtnClass(v: string | null): string {
   if (v === "high") return "ec-lvl ec-lvl--high";
@@ -106,6 +83,7 @@ export function EntryCard({
   compact = false,
   onExpand,
   expandView = false,
+  saveRef,
 }: Props) {
   const qc = useQueryClient();
   const language = useLanguage();
@@ -117,41 +95,20 @@ export function EntryCard({
   });
 
   const [editing, setEditing] = useState(false);
-  // The entry as the editor opened it. A change counts against this.
-  const [opened, setOpened] = useState(entry);
-  const [fieldErrors, setFieldErrors] = useState<EventErrors>({});
-  const timeRef = useRef<HTMLInputElement>(null);
-  const lengthRef = useRef<HTMLInputElement>(null);
-  const [editContent, setEditContent] = useState(entry.content);
-  const [editDate, setEditDate] = useState(entry.date);
-  const [eventDraft, setEventDraft] = useState(() => eventDraftOf(entry));
   const [editingField, setEditingField] = useState<
     "deadline" | "follow_up" | null
   >(null);
-  const [agentPanelOpen, setAgentPanelOpen] = useState(false);
+  const ownSaveRef = useRef<Autosave | null>(null);
+  const editorSave = saveRef ?? ownSaveRef;
   const deadlineRef = useRef<HTMLInputElement>(null);
   const followUpRef = useRef<HTMLInputElement>(null);
-  const editorRef = useRef<NoteEditorHandle>(null);
   // Which field's clear (✕) button is mid-click. The ✕ fires on `onMouseDown`
   // (so it wins the race against the browser's own focus-driven blur), and
   // that blur must not re-save the input's still-old value on top of it — see
   // the guard in each field's `onBlur` below.
   const clearingFieldRef = useRef<"deadline" | "follow_up" | null>(null);
 
-  function openEdit() {
-    setOpened(entry);
-    setFieldErrors({});
-    setEditContent(entry.content);
-    setEditDate(entry.date);
-    setEventDraft(eventDraftOf(entry));
-    setEditing(true);
-  }
-  function cancelEdit() {
-    setEditing(false);
-    setEditContent(entry.content);
-    setEditDate(entry.date);
-    setAgentPanelOpen(false);
-  }
+  const openEdit = () => setEditing(true);
 
   const updateMutation = useMutation({
     mutationFn: (data: Parameters<typeof api.entries.update>[1]) =>
@@ -164,11 +121,9 @@ export function EntryCard({
       // calendar grid and its day sidebar show, so the calendar cache must
       // never be left stale behind an entry edit.
       qc.invalidateQueries({ queryKey: ["calendar"] });
-      setEditing(false);
+      qc.invalidateQueries({ queryKey: ["search"] });
       setEditingField(null);
     },
-    // A sync can have changed the entry. The editor then says so.
-    onError: () => qc.invalidateQueries({ queryKey: ["entries"] }),
   });
 
   const deleteMutation = useMutation({
@@ -177,46 +132,10 @@ export function EntryCard({
       qc.invalidateQueries({ queryKey: ["entries"] });
       qc.invalidateQueries({ queryKey: ["todos"] });
       qc.invalidateQueries({ queryKey: ["calendar"] });
+      qc.invalidateQueries({ queryKey: ["search"] });
     },
   });
 
-  // While a save runs, a refetch can already show what it stored.
-  const stale =
-    editing && !updateMutation.isPending && changedSince(opened, entry);
-
-  function saveEdit(markdown: string) {
-    setEditContent(markdown);
-    if (stale) return;
-    const isEvent = opened.type === "event";
-    const errors = isEvent
-      ? eventErrors(opened, eventDraft, {
-          time: !!timeRef.current?.validity.badInput,
-          length: !!lengthRef.current?.validity.badInput,
-        })
-      : {};
-    setFieldErrors(errors);
-    if (errors.time || errors.length) return;
-    const changes: Parameters<typeof api.entries.update>[1] = {
-      ...(markdown !== opened.content && { content: markdown }),
-      ...(editDate !== opened.date && { date: editDate }),
-      ...(isEvent && eventChanges(opened, eventDraft)),
-    };
-    if (Object.keys(changes).length === 0) cancelEdit();
-    else {
-      const { content, date, time, duration } = opened;
-      const base = { content, date, time, duration };
-      updateMutation.mutate({ ...changes, opened: base });
-    }
-  }
-
-  const previewType = useMemo(() => {
-    // Only the type button ends an event (ADR-2027-01-01-rs6 rule 3).
-    if (entry.type === "event") return "event";
-    const detected = detectType(editContent);
-    // The server keeps a repeating task a task without a marker in its text.
-    return detected === "note" && entry.repeat ? "task" : detected;
-  }, [editContent, entry.repeat, entry.type]);
-  const typeWillChange = editing && previewType !== entry.type;
   const isFinished = entry.status === "finished";
   const isOverdue =
     entry.deadline && !isFinished && entry.deadline < todayStr();
@@ -224,7 +143,10 @@ export function EntryCard({
   const assignees = entry.entities?.filter((e) => e.role === "assignee") ?? [];
   const mentions = entry.entities?.filter((e) => e.role === "mention") ?? [];
 
-  function cycleType() {
+  async function cycleType() {
+    // The fields of the editor belong to the type that it opened with.
+    if (!(await mayLeave(editorSave))) return;
+    setEditing(false);
     const next =
       TYPE_CYCLE[(TYPE_CYCLE.indexOf(entry.type) + 1) % TYPE_CYCLE.length];
     updateMutation.mutate({ type: next });
@@ -295,7 +217,7 @@ export function EntryCard({
 
         <button
           type="button"
-          onClick={cycleType}
+          onClick={() => void cycleType()}
           aria-label={t("changeType", { type: t(entry.type) })}
           className={typeBtnClass(entry.type)}
         >
@@ -304,92 +226,11 @@ export function EntryCard({
 
         <div className="ec-body">
           {editing ? (
-            <div>
-              <NoteEditor
-                key={entry.id}
-                ref={editorRef}
-                initialContent={editContent}
-                onSave={saveEdit}
-                onCancel={cancelEdit}
-                onContentChange={(md: string) => setEditContent(md)}
-              />
-              {stale && (
-                <p className="ec-field-error" role="alert">
-                  {t("changedMeanwhile")}
-                </p>
-              )}
-              {typeWillChange && (
-                <p className="ec-warn-type">
-                  ↳ {t("typeWillChange", { type: t(previewType) })}
-                </p>
-              )}
-              {agentPanelOpen && (
-                <NoteAgentChat
-                  entryId={entry.id}
-                  entryType={entry.type}
-                  draftContent={editContent}
-                  onApplyContent={(content) => {
-                    setEditContent(content);
-                    editorRef.current?.setContent(content);
-                  }}
-                  onClose={() => setAgentPanelOpen(false)}
-                />
-              )}
-              <div className="ec-edit-row">
-                <div className="ec-edit-left">
-                  <span className="ec-lbl">{t("date")}</span>
-                  <input
-                    type="date"
-                    aria-label={t("date")}
-                    value={editDate}
-                    onChange={(e) => setEditDate(e.target.value)}
-                    className="ec-date-inp"
-                  />
-                  {opened.type === "event" && (
-                    <EventEditFields
-                      entry={opened}
-                      draft={eventDraft}
-                      errors={fieldErrors}
-                      timeRef={timeRef}
-                      lengthRef={lengthRef}
-                      onChange={(draft) => {
-                        setEventDraft(draft);
-                        setFieldErrors({});
-                      }}
-                    />
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAgentPanelOpen((v) => !v);
-                    }}
-                    aria-label={t("toggleAgent")}
-                    title={t("agentHint")}
-                    className={`ec-toggle-agent ${agentPanelOpen ? "ec-toggle-agent--open" : ""}`}
-                  >
-                    <Sparkles size={11} aria-hidden="true" />
-                    Agent
-                  </button>
-                </div>
-                <div className="ec-edit-actions">
-                  <button
-                    type="button"
-                    onClick={() => editorRef.current?.triggerSave()}
-                    disabled={updateMutation.isPending}
-                    className="ec-btn-save"
-                  >
-                    {t("save")}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={cancelEdit}
-                    className="ec-btn-ghost"
-                  >
-                    {t("cancel")}
-                  </button>
-                </div>
-              </div>
-            </div>
+            <EntryEditor
+              entry={entry}
+              saveRef={editorSave}
+              onClose={() => setEditing(false)}
+            />
           ) : compact ? (
             <p
               className={`ec-excerpt ${isFinished ? "ec-excerpt--done" : ""}`}

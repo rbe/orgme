@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { Btn, PageHead } from "@rbe/orgme-ui";
+import { Btn, PageHead, leaveWhenStored, useAutosave } from "@rbe/orgme-ui";
+import { CloseButtons, SaveLine } from "../../core/components/SaveLine.tsx";
 import { api, type Entity } from "../../core/lib/api.ts";
 import { useLanguage, useTexts } from "../../core/lib/language.ts";
+import { useStoreWrite } from "../../core/lib/useStoreWrite.ts";
 import { formatDate } from "../../../../shared/src/journal/journalDates.ts";
 import { ENTITY_SIGIL, ENTITY_TEXTS } from "../lib/entityTexts.ts";
 
@@ -17,26 +19,25 @@ function RenameForm({
   const t = useTexts(ENTITY_TEXTS);
   const qc = useQueryClient();
   const [name, setName] = useState(entity.name);
-  const renameMutation = useMutation({
-    mutationFn: () => api.entities.update(entity.id, { name: name.trim() }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["entries", "entity", entity.id] });
-      qc.invalidateQueries({ queryKey: ["entities"] });
-      onDone();
-    },
+  const write = useStoreWrite(async (changed: string) => {
+    await api.entities.update(entity.id, { name: changed });
+    void qc.invalidateQueries({ queryKey: ["entries", "entity", entity.id] });
+    void qc.invalidateQueries({ queryKey: ["entities"] });
   });
-  const ready = name.trim() !== "" && !renameMutation.isPending;
+  const save = useAutosave(name.trim() || null, write);
+  const close = () => void leaveWhenStored(save, onDone);
 
   return (
     <form
       className="entity-tools"
       onSubmit={(e) => {
         e.preventDefault();
-        if (ready) renameMutation.mutate();
+        close();
       }}
       onKeyDown={(e) => {
-        if (e.key === "Escape") onDone();
+        if (e.key === "Escape") close();
       }}
+      onBlur={save.onBlur}
     >
       <label className="entity-field entity-field--search">
         <span>{t("name")}</span>
@@ -46,12 +47,8 @@ function RenameForm({
           onChange={(e) => setName(e.target.value)}
         />
       </label>
-      <Btn type="submit" disabled={!ready}>
-        {t("save")}
-      </Btn>
-      <Btn variant="secondary" onClick={onDone}>
-        {t("cancel")}
-      </Btn>
+      <CloseButtons save={save} onDone={onDone} />
+      <SaveLine save={save} invalid={t("nameMissing")} />
     </form>
   );
 }

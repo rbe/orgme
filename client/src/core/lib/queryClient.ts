@@ -38,7 +38,9 @@ export function createAppQueryClient(): QueryClient {
     void client.invalidateQueries({ queryKey: SESSION_KEY });
   const client = new QueryClient({
     defaultOptions: {
-      queries: { staleTime: 10_000, retry: 1 },
+      // OrgMe runs on this machine, so it answers without a network too.
+      queries: { staleTime: 10_000, retry: 1, networkMode: "always" },
+      mutations: { networkMode: "always" },
     },
     queryCache: new QueryCache({
       onError: (error, query) => {

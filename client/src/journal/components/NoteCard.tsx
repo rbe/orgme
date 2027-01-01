@@ -1,30 +1,31 @@
-import { useEffect, useRef, useState, type MouseEvent } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+  type Ref,
+  type RefObject,
+} from "react";
+import { flushSync } from "react-dom";
 import { ChevronDown, ChevronUp, Pencil, Sparkles } from "lucide-react";
-import { Btn } from "@rbe/orgme-ui";
+import {
+  Btn,
+  leaveWhenStored,
+  mayLeave,
+  useAutosave,
+  type Autosave,
+} from "@rbe/orgme-ui";
 import { NoteAgentChat } from "../../ai/components/NoteAgentChat.tsx";
-import { api, type Entry } from "../../core/lib/api.ts";
+import { CloseButtons, SaveLine } from "../../core/components/SaveLine.tsx";
+import type { Entry } from "../../core/lib/api.ts";
 import { useLanguage, useTexts } from "../../core/lib/language.ts";
 import { formatDate } from "../../../../shared/src/journal/journalDates.ts";
 import { NOTE_TEXTS } from "../lib/noteTexts.ts";
+import { useEntryWrite } from "../lib/useEntryWrite.ts";
 import { MarkdownDisplay } from "./NoteEditor/MarkdownDisplay.tsx";
 import { NoteEditor, type NoteEditorHandle } from "./NoteEditor/index.tsx";
 
 const stopClick = (e: MouseEvent) => e.stopPropagation();
-
-function useSaveNote(id: string, onSaved: () => void) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (content: string) => api.entries.update(id, { content }),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ["entries", "notes"] });
-      // The server reads the type from the text again (PUT /api/entries/:id),
-      // so a note that now starts with "event: …" becomes an event.
-      void qc.invalidateQueries({ queryKey: ["calendar"] });
-      onSaved();
-    },
-  });
-}
 
 /** The focus goes to „Bearbeiten“, the first tool, when the editor closes. */
 function useFocusAfterEdit(editing: boolean) {
@@ -38,6 +39,59 @@ function useFocusAfterEdit(editing: boolean) {
   return tools;
 }
 
+interface OpenNoteProps {
+  note: Entry;
+  draft: string;
+  setDraft: (content: string) => void;
+  editor: Ref<NoteEditorHandle>;
+  saveRef: RefObject<Autosave | null>;
+  onClose: () => void;
+}
+
+/** The open editor of a note. It stores each change at once. */
+function OpenNote({
+  note,
+  draft,
+  setDraft,
+  editor,
+  saveRef,
+  onClose,
+}: OpenNoteProps) {
+  const t = useTexts(NOTE_TEXTS);
+  const [opened] = useState(note);
+  const { write, finish, isChangedElsewhere } = useEntryWrite(note);
+  const { date, time, duration } = opened;
+  const isMissing = !draft.trim() && opened.content.trim() !== "";
+  const save = useAutosave(
+    isMissing || isChangedElsewhere
+      ? null
+      : { content: draft, date, time, duration },
+    write,
+    { typed: draft, ref: saveRef },
+  );
+  // The card shows the note of its list, so the list loads first.
+  const close = () => void finish().finally(onClose);
+  return (
+    <div className="note-card-edit" onClick={stopClick} onBlur={save.onBlur}>
+      <NoteEditor
+        ref={editor}
+        initialContent={draft}
+        onClose={() => void leaveWhenStored(save, close)}
+        onContentChange={setDraft}
+      />
+      {isChangedElsewhere && (
+        <p className="ec-field-error" role="alert">
+          {t("changedMeanwhile")}
+        </p>
+      )}
+      <div className="note-card-actions">
+        <SaveLine save={save} invalid={isMissing ? t("textMissing") : ""} />
+        <CloseButtons save={save} onDone={close} />
+      </div>
+    </div>
+  );
+}
+
 /** One note: a few lines, in full after a click, and the editor after a second one. */
 export function NoteCard({ note }: { note: Entry }) {
   const t = useTexts(NOTE_TEXTS);
@@ -47,13 +101,14 @@ export function NoteCard({ note }: { note: Entry }) {
   const [draft, setDraft] = useState(note.content);
   const [agentOpen, setAgentOpen] = useState(false);
   const editor = useRef<NoteEditorHandle>(null);
-  const save = useSaveNote(note.id, () => setEditing(false));
+  const save = useRef<Autosave | null>(null);
 
   const tools = useFocusAfterEdit(editing);
 
   const date = formatDate(note.date, language);
 
-  function collapse() {
+  async function collapse() {
+    if (!(await mayLeave(save))) return;
     setExpanded(false);
     setEditing(false);
     setAgentOpen(false);
@@ -65,9 +120,10 @@ export function NoteCard({ note }: { note: Entry }) {
   }
 
   function takeAnswer(content: string) {
+    // The editor opens with the stored text, so that the answer is a change.
+    if (!editing) flushSync(edit);
     setDraft(content);
-    if (editing) editor.current?.setContent(content);
-    else setEditing(true);
+    editor.current?.setContent(content);
   }
 
   return (
@@ -83,7 +139,7 @@ export function NoteCard({ note }: { note: Entry }) {
           aria-label={t(expanded ? "collapse" : "expand", { date })}
           onClick={(e) => {
             stopClick(e);
-            if (expanded) collapse();
+            if (expanded) void collapse();
             else setExpanded(true);
           }}
         >
@@ -116,31 +172,14 @@ export function NoteCard({ note }: { note: Entry }) {
       </div>
 
       {editing ? (
-        <div className="note-card-edit" onClick={stopClick}>
-          <NoteEditor
-            ref={editor}
-            initialContent={draft}
-            onSave={(content) => save.mutate(content)}
-            onCancel={() => setEditing(false)}
-            onContentChange={setDraft}
-          />
-          <div className="note-card-actions">
-            <Btn
-              variant="secondary"
-              size="sm"
-              onClick={() => setEditing(false)}
-            >
-              {t("cancel")}
-            </Btn>
-            <Btn
-              size="sm"
-              disabled={save.isPending}
-              onClick={() => editor.current?.triggerSave()}
-            >
-              {t(save.isPending ? "saving" : "save")}
-            </Btn>
-          </div>
-        </div>
+        <OpenNote
+          note={note}
+          draft={draft}
+          setDraft={setDraft}
+          editor={editor}
+          saveRef={save}
+          onClose={() => setEditing(false)}
+        />
       ) : (
         <div
           className={

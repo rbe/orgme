@@ -215,48 +215,6 @@
   gap: 0.5rem;
 }
 
-.ec-btn-save {
-  padding: 0.25rem 0.75rem;
-  font-size: var(--text-sm);
-  background: var(--accent);
-  color: var(--surface);
-  border: none;
-  border-radius: 0.5rem;
-  cursor: pointer;
-  font-family: inherit;
-  font-weight: 500;
-  transition: background var(--duration-normal) var(--ease-out);
-}
-
-.ec-btn-save:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--accent) 92%, #000);
-}
-
-.ec-btn-save:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-.ec-btn-save:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.ec-btn-ghost {
-  padding: 0.25rem 0.75rem;
-  font-size: var(--text-sm);
-  color: var(--muted);
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  font-family: inherit;
-  transition: color var(--duration-normal) var(--ease-out);
-}
-
-.ec-btn-ghost:hover {
-  color: var(--fg);
-}
-
 .ec-excerpt {
   margin: 0;
   font-size: var(--text-sm);
@@ -630,8 +588,7 @@
 /* Phone: 40 px to press, and 16 px in a field, below which mobile Safari zooms in. */
 @media (max-width: 700px) {
   .ec-type-btn,
-  .ec-btn-save,
-  .ec-btn-ghost,
+  .ec-edit-actions button,
   .ec-chip-add,
   .ec-repeat,
   .ec-repeat select,

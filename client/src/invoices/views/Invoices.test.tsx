@@ -1,4 +1,4 @@
-// id: ADR-2026-12-19-pr2 ADR-0026
+// id: ADR-2026-12-19-pr2 ADR-0026 ADR-2027-01-01-n4s
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   act,
@@ -322,8 +322,83 @@ describe("Invoices", () => {
     const change = screen.getByRole("button", { name: "Ändern" });
     change.focus();
     fireEvent.click(change);
-    fireEvent.click(await screen.findByRole("button", { name: "Abbrechen" }));
-    expect(document.activeElement).toBe(change);
+    fireEvent.click(await screen.findByRole("button", { name: "Fertig" }));
+    await waitFor(() => expect(document.activeElement).toBe(change));
+  });
+
+  it("stores each change of a draft, and makes the PDF only on its button", async () => {
+    const calls = stubApi({
+      "GET /api/invoices": () => answer(200, LIST),
+      "GET /api/invoices/sellers": () => answer(200, { sellers: [SELLER] }),
+      "PUT /api/invoices/1010002?render=false": () =>
+        answer(200, { number: "1010002", problem: null }),
+      "POST /api/invoices/1010002/render": () =>
+        answer(200, { number: "1010002", problem: null }),
+    });
+    const writes = () =>
+      calls
+        .filter((c) => c.method !== "GET")
+        .map((c) => `${c.method} ${c.url}`);
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Ändern" }));
+    const form = within(await screen.findByRole("form", { name: "Rechnung" }));
+
+    fireEvent.change(form.getByLabelText("Ort"), { target: { value: "" } });
+    expect(form.getByText(/Beim Empfänger fehlt das Feld „Ort“/)).toBeTruthy();
+    fireEvent.change(form.getByLabelText("Ort"), { target: { value: "Kiel" } });
+    fireEvent.change(form.getByLabelText("Rechnungsdatum"), {
+      target: { value: "0202-12-19" },
+    });
+    expect(form.getByText(/„Rechnungsdatum“ braucht ein Datum/)).toBeTruthy();
+    fireEvent.change(form.getByLabelText("Rechnungsdatum"), {
+      target: { value: "2026-12-19" },
+    });
+    fireEvent.change(form.getByLabelText("Einzelpreis"), {
+      target: { value: "" },
+    });
+    expect(form.getByText(/^Noch nicht gespeichert: Position 1/)).toBeTruthy();
+    fireEvent.change(form.getByLabelText("Einzelpreis"), {
+      target: { value: "200" },
+    });
+    fireEvent.blur(form.getByLabelText("Einzelpreis"));
+    expect(await form.findByText("Gespeichert.")).toBeTruthy();
+    expect(writes()).toEqual(["PUT /api/invoices/1010002?render=false"]);
+    expect(calls.find((c) => c.method === "PUT")?.body).toMatchObject({
+      lines: [{ unitPrice: 200 }],
+    });
+
+    fireEvent.click(form.getByRole("button", { name: "PDF erzeugen" }));
+    await waitFor(() =>
+      expect(writes()).toEqual([
+        "PUT /api/invoices/1010002?render=false",
+        "POST /api/invoices/1010002/render",
+      ]),
+    );
+    await waitFor(() => expect(screen.queryByRole("form")).toBeNull());
+  });
+
+  it("opens a draft again with the change that it just stored", async () => {
+    let isListSlow = false;
+    stubApi({
+      "GET /api/invoices": () => {
+        if (isListSlow) throw new TypeError("offline");
+        return answer(200, LIST);
+      },
+      "GET /api/invoices/sellers": () => answer(200, { sellers: [SELLER] }),
+      "PUT /api/invoices/1010002?render=false": () =>
+        answer(200, { number: "1010002", problem: null }),
+    });
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Ändern" }));
+    isListSlow = true;
+    fireEvent.change(await screen.findByLabelText("Ort"), {
+      target: { value: "Kiel" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Fertig" }));
+    await waitFor(() => expect(screen.queryByRole("form")).toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "Ändern" }));
+    const city = (await screen.findByLabelText("Ort")) as HTMLInputElement;
+    expect(city.value).toBe("Kiel");
   });
 
   it("offers each earlier buyer once", () => {

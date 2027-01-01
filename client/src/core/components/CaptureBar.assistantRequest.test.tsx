@@ -190,7 +190,7 @@ describe("CaptureBar hands a request to the assistant", () => {
     expect(bar.value).toBe("");
   });
 
-  it("saves the offered request as a note without the AI on „Als Notiz speichern“", async () => {
+  it("saves the offered request as a note without the AI on „Als Notiz anlegen“", async () => {
     const { bar, posts } = renderApp({
       ai: true,
       entries: { request: true },
@@ -199,9 +199,7 @@ describe("CaptureBar hands a request to the assistant", () => {
     await type(bar, "Was habe ich im November ausgegeben?");
     await screen.findByText("Als Auftrag erkannt");
 
-    fireEvent.click(
-      screen.getByRole("button", { name: "Als Notiz speichern" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Als Notiz anlegen" }));
     await waitFor(() => expect(posts).toHaveLength(2));
     expect(posts[1]).toMatchObject({
       content: "Was habe ich im November ausgegeben?",

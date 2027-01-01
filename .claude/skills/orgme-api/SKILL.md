@@ -103,18 +103,18 @@ The list of subsystems is `subsystems.json` in the data root ([ADR-0025](../../.
 
 Invoices with rbe/erechnung and rbe/odisee ([ADR-2026-12-19-pr2](../../../docs/adr/ADR-2026-12-19-pr2.md)). OrgMe stores only the sellers (setting `invoiceSellers`); the invoice JSON and the PDFs are in the data folder of erechnung. An error is `{ error }` in German and names the program and the step; `409` when erechnung or odisee is not listed or not started. DTOs in `shared/src/invoices/invoiceTypes.ts`: `InvoiceSeller`, `InvoiceSellerList`, `InvoiceDraft`, `InvoiceJson`, `InvoiceList`, `InvoiceRow`, `InvoiceRendered`.
 
-| Method | Path                                     | Response                                                                                                      |
-| ------ | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| GET    | `/api/invoices/sellers`                  | `InvoiceSellerList`, ordered by tenant                                                                        |
-| PUT    | `/api/invoices/sellers/:tenant`          | the stored `InvoiceSeller`; `400` for a missing field or a tenant outside 1 to 9                              |
-| PUT    | `/api/invoices/sellers/:tenant/template` | `204`; raw `.odt` body up to 25 MB, stored as the next revision in odisee; `409` without a seller             |
-| GET    | `/api/invoices`                          | `InvoiceList`: each given number with `state` `draft` or `sent`, its invoice JSON, and `hasPdf`; newest first |
-| POST   | `/api/invoices`                          | `201` `InvoiceRendered`: body `InvoiceDraft`; `problem` names a failed step after the number was given        |
-| PUT    | `/api/invoices/:number`                  | `InvoiceRendered`: changes a draft; `404` when not given, `409` when sent                                     |
-| POST   | `/api/invoices/:number/render`           | `InvoiceRendered`: renders the stored invoice JSON of a draft again                                           |
-| POST   | `/api/invoices/:number/sent`             | `204`; the number is then final                                                                               |
-| DELETE | `/api/invoices/:number`                  | `204`; `409` when sent                                                                                        |
-| GET    | `/api/invoices/:number/pdf`              | the PDF with the ZUGFeRD XML, `application/pdf`                                                               |
+| Method | Path                                     | Response                                                                                                                         |
+| ------ | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/api/invoices/sellers`                  | `InvoiceSellerList`, ordered by tenant                                                                                           |
+| PUT    | `/api/invoices/sellers/:tenant`          | the stored `InvoiceSeller`; `400` for a missing field or a tenant outside 1 to 9                                                 |
+| PUT    | `/api/invoices/sellers/:tenant/template` | `204`; raw `.odt` body up to 25 MB, stored as the next revision in odisee; `409` without a seller                                |
+| GET    | `/api/invoices`                          | `InvoiceList`: each given number with `state` `draft` or `sent`, its invoice JSON, and `hasPdf` (a current PDF); newest first    |
+| POST   | `/api/invoices`                          | `201` `InvoiceRendered`: body `InvoiceDraft`; `problem` names a failed step after the number was given                           |
+| PUT    | `/api/invoices/:number`                  | `InvoiceRendered`: changes a draft and renders it, or only stores it with `?render=false`; `404` when not given, `409` when sent |
+| POST   | `/api/invoices/:number/render`           | `InvoiceRendered`: renders the stored invoice JSON of a draft again                                                              |
+| POST   | `/api/invoices/:number/sent`             | `204`; the number is then final; `409` without a current PDF                                                                     |
+| DELETE | `/api/invoices/:number`                  | `204`; `409` when sent                                                                                                           |
+| GET    | `/api/invoices/:number/pdf`              | the PDF with the ZUGFeRD XML, `application/pdf`                                                                                  |
 
 ## `POST /mcp` (mounted at `/mcp`)
 

@@ -47,7 +47,7 @@ export const WRITE_ERROR_TTL_MS = 12_000;
 
 /**
  * Distinct messages shown at once. Identical messages collapse into one entry
- * with a counter, so a user hammering a broken "Speichern" button gets
+ * with a counter, so a user hammering a broken button gets
  * `(3×)` rather than three stacked cards; distinct failures beyond this cap
  * collapse into a single "und N weitere" line.
  */

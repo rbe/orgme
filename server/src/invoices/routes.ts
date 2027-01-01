@@ -15,11 +15,12 @@ import {
   changeInvoice,
   createInvoice,
   deleteInvoice,
+  finishInvoice,
   invoicePdf,
   listInvoices,
-  markInvoiceSent,
   MAX_TEMPLATE_BYTES,
   renderInvoice,
+  storeInvoice,
   uploadTemplate,
 } from "./invoiceFlow.ts";
 import { InvoiceProblem } from "./invoicePrograms.ts";
@@ -134,9 +135,8 @@ export function createInvoicesRouter(
     "/:number",
     json,
     guarded(async (req, res) => {
-      res.json(
-        await changeInvoice(dataRoot, store, numberParam(req), draftBody(req)),
-      );
+      const write = req.query.render === "false" ? storeInvoice : changeInvoice;
+      res.json(await write(dataRoot, store, numberParam(req), draftBody(req)));
     }),
   );
 
@@ -150,7 +150,7 @@ export function createInvoicesRouter(
   router.post(
     "/:number/sent",
     guarded(async (req, res) => {
-      await markInvoiceSent(dataRoot, numberParam(req));
+      await finishInvoice(dataRoot, numberParam(req));
       res.status(204).end();
     }),
   );
