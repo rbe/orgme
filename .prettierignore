@@ -7,7 +7,7 @@ package-lock.json
 # Cursor rules: YAML frontmatter + body; Prettier has no default parser for .mdc
 .cursor/**/*.mdc
 
-# Skills that APM installs from rbe/ralfskills (apm.yml). They are not edited here.
+# Skills that APM installs from rbe/Regelwerk (apm.yml). They are not edited here.
 apm.lock.yaml
 apm_modules
 .claude/skills/r-*
