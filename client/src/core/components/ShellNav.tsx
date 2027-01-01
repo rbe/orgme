@@ -15,6 +15,7 @@ import {
   Users,
 } from "lucide-react";
 import type { SubsystemNavGroup } from "@rbe/orgme-contract";
+import { SignOutLink } from "../../access/SignOutLink.tsx";
 import { SubsystemNav } from "../../subsystems/components/SubsystemNav.tsx";
 import { trapTabKey } from "../lib/focusTrap.ts";
 import { useTexts } from "../lib/language.ts";
@@ -163,6 +164,7 @@ export function ShellNav({
       <SubsystemNav groups={subsystemGroups} collapsed={collapsed} />
 
       <div className="ui-sidebar-foot">
+        <SignOutLink collapsed={collapsed} />
         {isPhone ? (
           <LanguageButton />
         ) : (

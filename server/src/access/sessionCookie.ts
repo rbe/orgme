@@ -1,6 +1,7 @@
 /** The cookie of a signed-in browser (ADR-0004 decision 12). */
 
 import type { Request, Response } from "express";
+import { cookieValue } from "./cookies.ts";
 import {
   needsRenewal,
   remainingMs,
@@ -16,12 +17,6 @@ import {
  */
 function cookieName(req: Request, token: string): string {
   return `${req.secure ? "__Host-orgme" : "orgme-dev"}-${tokenLabel(token)}`;
-}
-
-function cookieValue(req: Request, name: string): string {
-  const pairs = (req.headers.cookie ?? "").split(";").map((p) => p.trim());
-  const pair = pairs.find((p) => p.startsWith(`${name}=`));
-  return pair === undefined ? "" : pair.slice(name.length + 1);
 }
 
 export function startSession(req: Request, res: Response, token: string): void {

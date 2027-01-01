@@ -226,12 +226,30 @@ SUBSYSTEM_DATA_ENV ?= ORGME_SUBSYSTEM_DIR
 ARGS ?=
 RUN_IMAGE = 1
 HOST_PORT = $(RUN_HOST_PORT)
-RUN_PREPARE = $(REELBOX_DOWNLOADS_CMD) >/dev/null || exit 1; mkdir -p "$(DATA_PATH)" "$(AI_DATA_DIR)/clients/orgme" $(foreach app,$(AI_SUBSYSTEMS),"$(AI_DATA_DIR)/clients/$(app)") && chmod 700 "$(AI_DATA_DIR)" && $(SETTINGS_PREPARE) && $(PRINT_SIGN_IN_LINK)
+RUN_PREPARE = $(REELBOX_DOWNLOADS_CMD) >/dev/null || exit 1; mkdir -p "$(DATA_PATH)" "$(AI_DATA_DIR)/clients/orgme" $(foreach app,$(AI_SUBSYSTEMS),"$(AI_DATA_DIR)/clients/$(app)") && chmod 700 "$(AI_DATA_DIR)" && $(SETTINGS_PREPARE) || exit 1; $(LOGIN_PREPARE)
 # The sign-in link (ADR-0004 decision 12). make run prints it before OrgMe
 # starts, because RUN_PREPARE is the step that container.mk offers. make sign-in
 # prints a new one from the running container.
 SIGN_IN_ADDRESS = https://127.0.0.1:$(HOST_PORT)
 PRINT_SIGN_IN_LINK = podman run --rm --quiet --entrypoint node -e $(DATA_ENV)=/app/data -v "$(DATA_PATH):/app/data:Z" "$(LOCAL_IMAGE)" dist/sign-in-link.cjs "$(SIGN_IN_ADDRESS)"
+# The login service of rbe/orgme-login (rule 20 of rbe/orgme-contract) signs the
+# browser in for OrgMe and for each app that runs on its own. One container serves
+# all of them, so it is not in the pod, and make stop leaves it running. make run
+# starts it when it does not run, or when its image is newer. It prints its
+# sign-in link, and OrgMe mounts only its own client folder, read only. Without
+# the image, OrgMe signs the browser in with its own link. LOGIN_PREPARE sets the
+# shell variable login_client, which LOGIN_ARGS reads in the same recipe.
+LOGIN_IMAGE ?= $(SUBSYSTEM_IMAGE_PREFIX)orgme-login:$(SUBSYSTEM_IMAGE_TAG)
+LOGIN_STATE_DIR ?= $${XDG_STATE_HOME:-$$HOME/.local/state}/orgme-login
+LOGIN_RUNS = [ "$$(podman container inspect -f '{{.State.Status}} {{.Image}}' orgme-login 2>/dev/null)" = "running $$(podman image inspect -f '{{.Id}}' "$(LOGIN_IMAGE)")" ]
+LOGIN_START = podman run -d --quiet --replace --name orgme-login -p 127.0.0.1:8453:8443 -v "$(LOGIN_STATE_DIR):/state:z" "$(LOGIN_IMAGE)" >/dev/null
+LOGIN_PREPARE = login_client=; if podman image exists "$(LOGIN_IMAGE)"; then \
+	  mkdir -p "$(LOGIN_STATE_DIR)/clients/orgme" && chmod 700 "$(LOGIN_STATE_DIR)" || exit 1; \
+	  $(LOGIN_RUNS) || $(LOGIN_START) || exit 1; \
+	  podman run --rm --quiet -v "$(LOGIN_STATE_DIR):/state:z" "$(LOGIN_IMAGE)" sign-in --to orgme || exit 1; \
+	  login_client="$(LOGIN_STATE_DIR)/clients/orgme"; \
+	else $(PRINT_SIGN_IN_LINK); fi
+LOGIN_ARGS = $${login_client:+-e ORGME_LOGIN_CLIENT_DIR=/login-client -v "$$login_client:/login-client:ro,z"}
 AI_IMAGE ?= $(SUBSYSTEM_IMAGE_PREFIX)orgme-ai:$(SUBSYSTEM_IMAGE_TAG)
 AI_SETTINGS_DIR ?= $${XDG_CONFIG_HOME:-$$HOME/.config}/orgme-ai
 AI_DATA_DIR ?= $${XDG_STATE_HOME:-$$HOME/.local/state}/orgme-ai/$(POD)
@@ -241,7 +259,7 @@ AGENT_MEMORY_PATH = $(if $(filter 1,$(DEMO)),$(DEMO_PATH)/agent-memory,$(abspath
 # folder, read only (ADR-0025 decision 15).
 AI_SUBSYSTEMS = foodie emailtodisk
 AI_MAC_ENV = $(if $(filter Darwin,$(shell uname -s)),-e ORGME_PODMAN_MACHINE=1)
-RUN_ARGS = --tz=local -e ORGME_HOST=0.0.0.0 -e ORGME_HTTPS=1 -e ORGME_AI_CLIENT_DIR=/ai-client -v "$(AI_DATA_DIR)/clients/orgme:/ai-client:ro,z" -e $(DATA_ENV)=/app/data -v "$(DATA_PATH):/app/data:Z" $(SETTINGS_MOUNT)
+RUN_ARGS = --tz=local -e ORGME_HOST=0.0.0.0 -e ORGME_HTTPS=1 -e ORGME_AI_CLIENT_DIR=/ai-client -v "$(AI_DATA_DIR)/clients/orgme:/ai-client:ro,z" -e $(DATA_ENV)=/app/data -v "$(DATA_PATH):/app/data:Z" $(SETTINGS_MOUNT) $(LOGIN_ARGS)
 POD_MEMBERS_CMD = plan=$$(podman run --rm --quiet --entrypoint node -e $(DATA_ENV)=/app/data -v "$(DATA_PATH):/app/data:ro,Z" "$(LOCAL_IMAGE)" dist/pod-plan.cjs) || exit 1; echo "ai $(AI_IMAGE)"; printf '%s\n' "$$plan" | while read -r name port; do if [ -n "$$name" ]; then echo "$$name $(SUBSYSTEM_IMAGE_PREFIX)$$name:$(SUBSYSTEM_IMAGE_TAG)"; fi; done
 POD_MEMBER_PREPARE = if [ "$$name" = ai ]; then \
 	  mkdir -p "$(AI_SETTINGS_DIR)" "$(AGENT_MEMORY_PATH)" && chmod 700 "$(AI_SETTINGS_DIR)" "$(AGENT_MEMORY_PATH)" || exit 1; \
@@ -342,10 +360,10 @@ demo-data: ensure-deps ## Write invented data for OrgMe and its subsystems to DE
 # folder beside this one. ONLY replaces the list. PULL=1 pulls the default branch
 # of each checkout first. The recipe names MAKE_COMMAND, because make -n runs a
 # line that names MAKE.
-IMAGE_CHECKOUTS ?= orgme-ai $(DEMO_SUBSYSTEMS) $(notdir $(CURDIR))
+IMAGE_CHECKOUTS ?= orgme-login orgme-ai$(DEMO_SUBSYSTEMS) $(notdir $(CURDIR))
 ONLY ?=
 PULL ?=
-images: ## Build the images of the AI service, the subsystems, and OrgMe. ONLY="NAME NAME" builds some, PULL=1 pulls first
+images: ## Build the images of the login service, the AI service, the subsystems, and OrgMe. ONLY="NAME NAME" builds some, PULL=1 pulls first
 	@IMAGES_CHECKOUTS="$(SUBSYSTEM_CHECKOUTS)" IMAGES_PULL="$(PULL)" IMAGES_ONLY="$(strip $(ONLY))" IMAGES_OWN="$(CURDIR)" IMAGES_MAKE="$(MAKE_COMMAND)" \
 	  sh scripts/build-images.sh $(or $(strip $(ONLY)),$(IMAGE_CHECKOUTS))
 
@@ -365,6 +383,9 @@ move-names: ## Move the data of bookmarks, foodie, and odisee from their old nam
 sign-in: ## Print a new sign-in link for the browser. OrgMe must run (make run or the launcher)
 	@for name in "$(NAME)" "$(NAME)-launcher"; do \
 	  if podman container inspect -f "{{.State.Status}}" "$$name" 2>/dev/null | grep -qx running; then \
+	    if podman exec "$$name" sh -c 'test -n "$$ORGME_LOGIN_CLIENT_DIR"'; then \
+	      exec podman exec orgme-login node server/main.js sign-in --to orgme; \
+	    fi; \
 	    exec podman exec "$$name" node dist/sign-in-link.cjs "$(SIGN_IN_ADDRESS)"; \
 	  fi; \
 	done; \

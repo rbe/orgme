@@ -143,7 +143,7 @@ An optional rule adds a flag to the health body. So it does not raise the contra
 - **AI keys only in the AI service.** OrgMe stores no provider, no address, and no key. The browser reaches only the settings routes of the service, through OrgMe ([ADR-0007](adr/ADR-0007.md) decisions 6 and 9). BUILT.
 - **Filtered headers.** The forward route passes only `accept`, `accept-language`, `content-type`, `if-match`, `if-none-match`, and `range`. A cookie or an `Authorization` header of the browser never reaches a subsystem. BUILT.
 - **OrgMe's own API.** `/api` and `/mcp` answer only on a loopback host name (`server/src/core/localRequestGuard.ts`). The pod publishes OrgMe only on `127.0.0.1`. The browser signs in with a link that `make run` prints, and keeps a cookie. An MCP client sends the token of `orgme/mcp-token`. Without them, both answer `401`, also to a container of the pod ([ADR-0004](adr/ADR-0004.md) decision 12). BUILT.
-- **Later: OpenID Connect.** The owner wants every subsystem to log in with OpenID Connect, as `rbe/odisee` already can. The token files are the first step ([W-44](roadmap/W-44.md)). PLANNED.
+- **The login service.** `rbe/orgme-login` signs the owner in with OpenID Connect, for OrgMe and later for each subsystem that runs on its own ([ADR-0004](adr/ADR-0004.md) decision 13). Between OrgMe and a subsystem the token file stays. OrgMe is BUILT, the subsystems are PLANNED ([W-44](roadmap/W-44.md)).
 
 ## Start with `make run`
 
@@ -309,4 +309,4 @@ sequenceDiagram
 
 ## Open work
 
-- **OpenID Connect for all subsystems** ([W-44](roadmap/W-44.md)). PLANNED.
+- **The login service for each subsystem on its own**, and a sign-in with Keycloak, Microsoft, Google, or GitHub ([W-44](roadmap/W-44.md)). PLANNED.

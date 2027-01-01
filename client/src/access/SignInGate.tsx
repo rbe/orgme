@@ -10,7 +10,7 @@ import { Btn, ErrorState } from "@rbe/orgme-ui";
 import { LanguageButton } from "../core/components/LanguageButton.tsx";
 import { useLanguage, useTexts } from "../core/lib/language.ts";
 import { useTheme } from "../core/lib/useShellChoices.ts";
-import { loadSession, SESSION_KEY } from "./session.ts";
+import { loadSession, loginAddress, SESSION_KEY } from "./session.ts";
 import { SIGN_IN_TEXTS } from "./signInTexts.ts";
 import { useCoveredApp } from "./useCoveredApp.ts";
 
@@ -56,6 +56,35 @@ function SignInHelp({ linkRefused }: { linkRefused: boolean }) {
   );
 }
 
+/** A login service signs the browser in, in a tab of its own, because OrgMe is open here. */
+function LoginHelp({ answers }: { answers: boolean }) {
+  const t = useTexts(SIGN_IN_TEXTS);
+  return (
+    <>
+      <h1>{t("title")}</h1>
+      {answers ? (
+        <>
+          <p>{t("loginHint")}</p>
+          <p>
+            <a href="/login" target="_blank" rel="noopener">
+              {t("loginOpen")}
+            </a>
+          </p>
+        </>
+      ) : (
+        <p role="alert">{t("loginSilent")}</p>
+      )}
+    </>
+  );
+}
+
+/** Before OrgMe is open, nothing can be lost, so the page goes to the sign-in at once. */
+function useGoToLogin(go: boolean): void {
+  useEffect(() => {
+    if (go) window.location.replace(loginAddress());
+  }, [go]);
+}
+
 function SignInScreen({
   page,
   children,
@@ -94,6 +123,8 @@ export function SignInGate({ children }: { children: ReactNode }) {
   const page = useCoveredApp(opened && signedOut);
   useReloadAfterSignIn(signedOut);
   const checkAgain = () => void refetch();
+  const login = data?.login;
+  useGoToLogin(!opened && signedOut && login?.answers === true);
 
   return (
     <>
@@ -104,7 +135,8 @@ export function SignInGate({ children }: { children: ReactNode }) {
       )}
       {!data?.signedIn && (
         <SignInScreen page={page}>
-          {signedOut && <SignInHelp linkRefused={data.linkRefused} />}
+          {signedOut && login && <LoginHelp answers={login.answers} />}
+          {signedOut && !login && <SignInHelp linkRefused={data.linkRefused} />}
           {isError ? (
             <ErrorState retryLabel={t("checkAgain")} onRetry={checkAgain}>
               {t("unreachable")}

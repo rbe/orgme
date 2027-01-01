@@ -23,6 +23,7 @@ Each row is one term that the user and the agents use for one thing. `r-record` 
 | proposal            | A file in `docs/proposals/` that plans work that is not built yet.                                                              | `docs/proposals/`                        |
 | repeat rule | The interval of a repeating task, as `1m` for every month or `2w` for every two weeks. | `shared/src/journal/repeatRule.ts` |
 | roadmap row         | One file of `docs/roadmap/`: a feature, a defect, or a question that is not done.                                               | `docs/roadmap/`                          |
+| login service | The program of `rbe/orgme-login` that signs the browser of the owner in, for OrgMe and each app that runs on its own. | `server/src/access/loginService.ts` |
 | sign-in link        | The address with a signed code, valid for 10 minutes, that signs a browser in to OrgMe.                                         | `server/src/access/signInLink.ts`        |
 | subsystem           | A separate application with its own repository that OrgMe forwards requests to and shows in its one UI.                         | `server/src/subsystems/subsystemList.ts` |
 | subsystems.json     | The file in the data root that lists the subsystems by name and address.                                                        | `server/src/subsystems/subsystemList.ts` |

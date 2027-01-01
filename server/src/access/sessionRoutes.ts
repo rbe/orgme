@@ -6,12 +6,18 @@
 import express, { Router } from "express";
 import type { Request, Response } from "express";
 import type { SessionState } from "../../../shared/src/access/accessTypes.ts";
+import { LOGIN_SERVICE } from "@rbe/orgme-contract";
+import { hasLogin } from "./accessGuards.ts";
 import { readAccessToken } from "./accessTokens.ts";
+import { LoginServiceError, type LoginService } from "./loginService.ts";
 import { continueSession, startSession } from "./sessionCookie.ts";
 import { remainingMs } from "./signedCode.ts";
 
 export const LINK_REFUSED_ERROR =
   "Der Anmelde-Link ist abgelaufen oder ungültig. „make sign-in“ zeigt einen neuen.";
+
+export const LINK_OF_SERVICE_ERROR =
+  "OrgMe hat keinen eigenen Anmelde-Link. Öffne den Link des Anmeldedienstes.";
 
 export function createSessionRouter(dataRoot: string): Router {
   const router = Router();
@@ -40,6 +46,34 @@ export function createSessionRouter(dataRoot: string): Router {
       res.status(201).json({ signedIn: true });
     },
   );
+
+  return router;
+}
+
+/** With a login service there is no link of OrgMe, so there is no `POST`. */
+export function createLoginSessionRouter(service: LoginService): Router {
+  const router = Router();
+  const { address } = LOGIN_SERVICE;
+
+  async function stateOf(req: Request): Promise<SessionState> {
+    try {
+      const signedIn = await hasLogin(req, service);
+      const answers = signedIn || (await service.answers());
+      return { signedIn, login: { address, answers } };
+    } catch (err) {
+      if (!(err instanceof LoginServiceError)) throw err;
+      return { signedIn: false, login: { address, answers: false } };
+    }
+  }
+
+  router.get("/", (req: Request, res: Response<SessionState>, next) => {
+    res.setHeader("Cache-Control", "no-store");
+    stateOf(req).then((state) => res.json(state), next);
+  });
+
+  router.all("/", (_req: Request, res: Response) => {
+    res.status(404).json({ error: LINK_OF_SERVICE_ERROR });
+  });
 
   return router;
 }

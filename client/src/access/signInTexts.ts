@@ -11,6 +11,12 @@ const DE = {
   checkAgain: "Erneut prüfen",
   loading: "OrgMe wird geladen…",
   unreachable: "OrgMe antwortet nicht. Läuft „make run“?",
+  loginHint:
+    "Melde dich in einem neuen Tab an. Prüfe danach hier erneut. Ein Text, der noch nicht gespeichert ist, bleibt stehen.",
+  loginOpen: "Anmelden",
+  signOut: "Abmelden",
+  loginSilent:
+    "Der Anmeldedienst antwortet nicht. „make run“ im Ordner von OrgMe startet ihn.",
 };
 
 export type SignInText = keyof typeof DE;
@@ -27,5 +33,11 @@ export const SIGN_IN_TEXTS: Texts<SignInText> = {
     checkAgain: "Check again",
     loading: "Loading OrgMe…",
     unreachable: "OrgMe does not answer. Is “make run” running?",
+    loginHint:
+      "Sign in in a new tab. Then check again here. A text that is not saved yet stays.",
+    loginOpen: "Sign in",
+    signOut: "Sign out",
+    loginSilent:
+      "The login service does not answer. “make run” in the folder of OrgMe starts it.",
   },
 };

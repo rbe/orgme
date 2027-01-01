@@ -30,11 +30,24 @@ make dev
 
 ## Sign in
 
-OrgMe answers only a browser that is signed in, and a program that has a token ([ADR-0004](docs/adr/ADR-0004.md) decision 12).
+OrgMe answers only a browser that is signed in, and a program that has a token ([ADR-0004](docs/adr/ADR-0004.md) decisions 12 and 13).
+
+**With the login service.** Build the image of [rbe/orgme-login](https://github.com/rbe/orgme-login) once: `make images ONLY=orgme-login`, with the checkout beside this one. From then on, `make run` starts the service and prints its link.
+
+- **First start:** the browser asks about one more certificate, for `https://localhost:8453`.
+- **A new link:** `make sign-in`.
+- **Sign out:** "Abmelden" in the sidebar opens the page of the service. It signs out this browser or all browsers. OrgMe follows within one minute.
+- `make stop` leaves the service running, because other apps use it too. `podman stop orgme-login` stops it.
+- Without the image, and with `make dev` or the launcher, OrgMe uses its own link, as the next part says.
+
+**Without the login service:**
 
 - **A new link:** `make sign-in` in this checkout, while OrgMe runs. For `make dev`, start it again. For a container that you started with `podman run`, use its name: `podman exec orgme node dist/sign-in-link.cjs https://127.0.0.1:8444`.
 - **One browser, two addresses:** `127.0.0.1` and `localhost` are two addresses for a browser. The link uses `127.0.0.1`.
 - **Sign out every browser:** delete the file `orgme/token` in the data root. The next link writes a new one.
+
+**Programs**, with and without the login service:
+
 - **An MCP client**, such as Claude Desktop or LM Studio, needs the header `Authorization: Bearer <token>`, with the content of `orgme/mcp-token` in the data root. The address is `https://127.0.0.1:8444/mcp`. This token opens nothing but `/mcp`. To change it, delete the file and start OrgMe again.
 - **A script** that calls `/api` sends the content of `orgme/token` in the same header.
 
