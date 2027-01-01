@@ -15,7 +15,7 @@ import { searchRouter } from "./search/routes.ts";
 import { calendarRouter } from "./calendar/routes.ts";
 import { aiRouter } from "./ai/routes.ts";
 import { aiServiceRouter } from "./ai/aiServiceRoutes.ts";
-import { agentRouter, closeMCPCache } from "./ai/agentRoutes.ts";
+import { agentRouter } from "./ai/agentRoutes.ts";
 import { mcpRouter } from "./ai/mcpRoutes.ts";
 import { getStore } from "./core/store.ts";
 import { apiErrorHandler } from "./core/errorHandler.ts";
@@ -97,8 +97,7 @@ if (useHttps) {
 }
 
 for (const sig of ["SIGINT", "SIGTERM"] as const) {
-  process.on(sig, async () => {
-    await closeMCPCache();
+  process.on(sig, () => {
     // A write within the last 500 ms is still sitting in the store's debounce
     // timer; `process.exit` would drop it. Never throws.
     getStore().flushPendingSave();

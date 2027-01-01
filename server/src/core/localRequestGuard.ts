@@ -8,9 +8,8 @@
  *
  * - **DNS rebinding.** A page re-points its own host name at `127.0.0.1`. Page
  *   and API then share an origin, so the browser lets the page read every
- *   response and send any request — including `POST /api/settings`, which
- *   stores an MCP server *command*, and `POST /api/ai/agent`, which starts it.
- *   The request still names the attacker's host in `Host`.
+ *   response and send any request — including `POST /api/ai/agent`, which
+ *   sends the owner's data to the AI. The request still names the attacker's host in `Host`.
  * - **Cross-site "simple" requests.** A form post (or `fetch` with
  *   `mode: "no-cors"`) needs no preflight; `POST /api/entries/:id/restore`
  *   takes no body and changes an entry. The request carries the page's `Origin`.

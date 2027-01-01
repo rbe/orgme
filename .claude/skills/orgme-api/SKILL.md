@@ -110,7 +110,7 @@ Invoices with rbe/erechnung and rbe/odisee26 ([ADR-2026-12-19-pr2](../../../docs
 ## `POST /api/ai/agent` (mounted at `/api/ai`)
 
 - **Body:** `{ messages, threadId?, systemPrompt? }`. `messages` is the new turn only. `threadId` is a free string (default `"default"`; the „Assistent“ panel uses `"assistant"`, a note its entry id). `systemPrompt` is appended after the server's base prompt ([ADR-0007](../../../docs/adr/ADR-0007.md) decision 8).
-- **Tools:** every turn gets the 6 tools of `createAssistantTools()`, those of each subsystem whose switch is on, and the enabled MCP tools.
+- **Tools:** every turn gets the 6 tools of `createAssistantTools()`, those of each subsystem whose switch is on, and those of the AI service with the prefix `ai_` ([ADR-0007](../../../docs/adr/ADR-0007.md) decision 5). An external one sends the event `confirm` with `inAnswer: true` and waits; `confirm_expired` closes its dialog after 10 minutes.
 - **200** — SSE stream of `AgentStreamEvent`. A run that reaches 10 tool rounds ends with an `error` event in German. **400** — no message, or a body that names `toolset`; nothing reaches the provider. **422** — no AI is set for OrgMe. **502** — the AI service does not answer.
 - `GET /api/ai/agent/thread/:threadId` answers `{ exists, messages }`: `messages` is the stored transcript (`AgentTranscriptMessage[]` in `client/src/core/lib/api.ts`), empty when no thread exists. `DELETE` deletes a thread.
 
@@ -124,6 +124,6 @@ Invoices with rbe/erechnung and rbe/odisee26 ([ADR-2026-12-19-pr2](../../../docs
 
 ## `/api/ai/service`
 
-- Forwards to the AI service with the token of OrgMe, for the settings page of `@rbe/orgme-ai/ui`: `GET` and `PUT /settings`, `POST /settings/models`, `POST /settings/test`. The bodies are in `shared/openapi.json` of `rbe/orgme-ai`. **404** — any other method or path. **413** — a body over 64 KiB. **502** — the service does not answer. **504** — no answer in 3 minutes.
+- Forwards to the AI service with the token of OrgMe, for the settings page of `@rbe/orgme-ai/ui`: `GET` and `PUT /settings`, `POST /settings/models`, `POST /settings/test`, `GET` and `PUT /settings/tools`, `POST /settings/tools/load`. The bodies are in `shared/openapi.json` of `rbe/orgme-ai`. **404** — any other method or path. **413** — a body over 64 KiB. **502** — the service does not answer. **504** — no answer in 3 minutes.
 
 ---

@@ -11,7 +11,7 @@ import type { SubsystemList } from "../../core/lib/api.ts";
 // rbe/dashboard. Its group shows in the bar, and its board page calls the
 // dashboard API only through the forwarding route of the OrgMe server.
 
-const SETTINGS = { meName: "Ich", meId: "me", mcpServers: [] };
+const SETTINGS = { meName: "Ich", meId: "me" };
 const BOARD_API = "/api/subsystems/dashboard/api/dashboard";
 
 function dashboard(state: "started" | "not-started"): SubsystemList {

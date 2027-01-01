@@ -69,8 +69,7 @@ function renderApp(stub: Stub) {
     "fetch",
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
-      if (url.startsWith("/api/settings"))
-        return json({ meName: "", mcpServers: [] });
+      if (url.startsWith("/api/settings")) return json({ meName: "" });
       if (url === "/api/ai/status")
         return json(stub.ai ? LOCAL_AI : NO_AI_SET_UP);
       if (url.startsWith("/api/ai/agent/thread/"))

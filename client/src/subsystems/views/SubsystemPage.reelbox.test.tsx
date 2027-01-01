@@ -12,7 +12,7 @@ import type { SubsystemList } from "../../core/lib/api.ts";
 // group shows in the bar, and the download page reads the allowed hosts
 // only through the forwarding route of the OrgMe server.
 
-const SETTINGS = { meName: "Ich", meId: "me", mcpServers: [] };
+const SETTINGS = { meName: "Ich", meId: "me" };
 const HOSTS_API = "/api/subsystems/reelbox/settings/allowed-hosts";
 const START_HINT =
   "Im Repository rbe/reelbox mit „make image“ das Image bauen, dann OrgMe mit „make run“ neu starten.";

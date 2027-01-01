@@ -214,4 +214,41 @@ describe("AgentChat confirm", () => {
     fireEvent.click(screen.getByText("Abbrechen"));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
+
+  const aiAction = {
+    ...action("t1", "ai_brave_search"),
+    subsystem: "ai",
+    inAnswer: true,
+  };
+
+  it("says that a tool of the AI service is not part of OrgMe, and then only that it is confirmed", async () => {
+    // id: ADR-0007
+    stubFetch({ ok: true, text: "" });
+    render(<AgentChat />);
+    ask();
+    emit({ type: "confirm", action: aiAction });
+    expect(screen.getByRole("dialog").textContent).toContain(
+      "Der Assistent möchte ein Werkzeug benutzen, das nicht zu OrgMe gehört.",
+    );
+
+    fireEvent.click(screen.getByText("Ausführen"));
+
+    await screen.findByText("ai_brave_search: bestätigt.");
+  });
+
+  it("closes the dialog of a call that nobody answered in time", async () => {
+    // id: ADR-0007
+    stubFetch();
+    render(<AgentChat />);
+    ask();
+    emit({ type: "confirm", action: aiAction });
+    emit({ type: "confirm_expired", action: aiAction });
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(
+      screen.getByText(
+        "ai_brave_search: nach 10 Minuten ohne Antwort abgelaufen, nichts gesendet.",
+      ),
+    ).toBeTruthy();
+  });
 });

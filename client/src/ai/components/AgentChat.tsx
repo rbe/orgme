@@ -298,6 +298,8 @@ export function AgentChat({
             ...prev,
             { action, messageIdx: assistantIdx },
           ]);
+        } else if (event.type === "confirm_expired") {
+          if (event.action) expireConfirm(assistantIdx, event.action);
         } else if (event.type === "done") {
           const noToolCalled = preToolPhase;
           setMessages((prev) => {
@@ -375,17 +377,24 @@ export function AgentChat({
     setBusy(false);
   }
 
-  function answerConfirm(pending: PendingConfirm, line: string) {
+  function addNote(messageIdx: number, line: string) {
     setMessages((prev) => {
       const next = [...prev];
-      const msg = next[pending.messageIdx];
+      const msg = next[messageIdx];
       if (msg)
-        next[pending.messageIdx] = {
-          ...msg,
-          notes: [...(msg.notes ?? []), line],
-        };
+        next[messageIdx] = { ...msg, notes: [...(msg.notes ?? []), line] };
       return next;
     });
+  }
+
+  /** Nobody answered in time: the server forgot the call, so its dialog closes. */
+  function expireConfirm(messageIdx: number, { id, tool }: ConfirmAction) {
+    addNote(messageIdx, t("expired", { tool }));
+    setConfirmQueue((prev) => prev.filter((p) => p.action.id !== id));
+  }
+
+  function answerConfirm(pending: PendingConfirm, line: string) {
+    addNote(pending.messageIdx, line);
     setConfirmQueue((prev) => prev.filter((p) => p !== pending));
   }
 

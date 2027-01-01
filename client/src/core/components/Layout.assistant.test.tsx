@@ -15,7 +15,6 @@ const SETTINGS = {
   meId: "me",
   aiThinking: false,
   aiCaptureClassify: false,
-  mcpServers: [],
 };
 
 afterEach(() => {

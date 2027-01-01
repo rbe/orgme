@@ -42,6 +42,7 @@ export function AssistantSettings({
           {t("openAi")}
         </Link>
       </p>
+      <p className="settings-hint">{t("aiToolsHint")}</p>
       {receiver && (
         <>
           <ModelChoice ai={receiver} />

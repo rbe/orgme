@@ -16,6 +16,12 @@ function renderChat(ai: AiState) {
         "/api/ai/status": ai,
         "/api/settings": { aiSubsystemTools: { ernaehrung: true } },
         "/api/subsystems": { subsystems: [] },
+        "/api/ai/service/settings/tools": {
+          webFetch: { apps: ["orgme"] },
+          braveSearch: { apps: [], keySet: false },
+          memory: { apps: [], available: true },
+          servers: [],
+        },
       };
       return Response.json(answers[String(input)] ?? { exists: false });
     }),
@@ -43,5 +49,12 @@ describe("the chat about an entry", () => {
     renderChat(ai);
     expect(await screen.findByText(text)).toBeTruthy();
     expect(screen.getByLabelText("Nachricht")).toBeTruthy();
+  });
+
+  it("names the tools of the AI service that are on", async () => {
+    renderChat(CLOUD_AI);
+    expect(
+      await screen.findByText(/geben kann: Webseite lesen\./),
+    ).toBeTruthy();
   });
 });

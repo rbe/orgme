@@ -11,7 +11,7 @@ import type { SubsystemList } from "../../core/lib/api.ts";
 // group shows in the bar, and the overview page calls the API of corpus serve
 // only through the forwarding route of the OrgMe server.
 
-const SETTINGS = { meName: "Ich", meId: "me", mcpServers: [] };
+const SETTINGS = { meName: "Ich", meId: "me" };
 const OVERVIEW_API = "/api/subsystems/emailtodisk/api/overview";
 const START_HINT = "Im Repository rbe/emailtodisk mit „make run“ starten.";
 // The package shows German or English, as the reader chose before.

@@ -16,10 +16,15 @@ import {
   AI_SERVICE,
   AI_STATUS_PATH,
   AI_URL_VARIABLE,
+  TOOLS_PATH,
   OWNER_ACTION_HEADER,
   TOKEN_FILE_NAME,
   type AiErrorCode,
   type AiStatus,
+  type AiToolAnswer,
+  type Tool,
+  toolListProblems,
+  toolRequest,
 } from "@rbe/orgme-contract";
 import type { AIConnection } from "../../../lib/ai-agent-client/index.ts";
 import type { AiState } from "../../../shared/src/ai/aiTypes.ts";
@@ -30,12 +35,17 @@ import {
 } from "../subsystems/subsystemToken.ts";
 
 const STATUS_TIMEOUT_MS = 5_000;
+const TOOL_LIST_TIMEOUT_MS = 3_000;
+
+/** The service ends a call after 25 seconds, so this limit is only for a service that hangs. */
+const TOOL_CALL_TIMEOUT_MS = 30_000;
 
 /**
  * Says that the owner started the request. Every question of OrgMe is one:
  * „Senden“ in the chat, the AI button of a page, and the save of a capture
  * with the switch „Eingaben mit KI einordnen“ on (ADR-0025 decision 12). A
- * timer or a start of OrgMe must never use this header.
+ * call of a tool is one only after „Ausführen“ in its dialog. A timer or a
+ * start of OrgMe must never use this header.
  */
 const BY_THE_OWNER = { [OWNER_ACTION_HEADER]: "true" };
 
@@ -44,11 +54,18 @@ export type AiFailure = AiErrorCode | "not-started" | "other";
 
 export class AiServiceError extends Error {
   readonly failure: AiFailure;
+  /** The status of the answer, when there was one. */
+  readonly status: number | null;
 
-  constructor(failure: AiFailure, detail: string, cause?: unknown) {
+  constructor(
+    failure: AiFailure,
+    detail: string,
+    { cause, status = null }: { cause?: unknown; status?: number | null } = {},
+  ) {
     super(`AI service: ${failure} (${detail})`, { cause });
     this.name = "AiServiceError";
     this.failure = failure;
+    this.status = status;
   }
 }
 
@@ -113,6 +130,7 @@ async function failureOfAnswer(answer: Response): Promise<AiServiceError> {
   return new AiServiceError(
     isErrorCode(code) ? code : "other",
     `status ${answer.status}`,
+    { status: answer.status },
   );
 }
 
@@ -126,7 +144,7 @@ function failureOfConnection(err: unknown): AiServiceError {
   return new AiServiceError(
     notStarted ? "not-started" : "other",
     `no answer, ${String(code ?? "no code")}`,
-    err,
+    { cause: err },
   );
 }
 
@@ -187,6 +205,58 @@ export async function aiState(): Promise<AiState> {
       external: false,
     };
   }
+}
+
+/** The failure of the list that the log has already, because each question asks for the list. */
+let loggedToolsFailure: string | null = null;
+
+function noTools(failure: string): Tool[] {
+  if (failure !== loggedToolsFailure)
+    console.error(`[ai-tools] The AI service gives no tools: ${failure}`);
+  loggedToolsFailure = failure;
+  return [];
+}
+
+/**
+ * The tools that the owner switched on for OrgMe in the AI service (rule 18).
+ * A service before version 0.6.0 has no such route, so it has no tools. Never throws.
+ */
+export async function toolsOfAiService(): Promise<Tool[]> {
+  try {
+    const answer = await askService(TOOLS_PATH, {
+      signal: AbortSignal.timeout(TOOL_LIST_TIMEOUT_MS),
+    });
+    const body: unknown = await answer.json();
+    const problems = toolListProblems(body);
+    if (problems.length > 0) return noTools(problems.join("; "));
+    loggedToolsFailure = null;
+    return (body as { tools: Tool[] }).tools;
+  } catch (err) {
+    if (err instanceof AiServiceError && err.status === 404) return [];
+    return noTools(String(err));
+  }
+}
+
+/** Calls one tool. `confirmed` says that the owner pressed „Ausführen“ for exactly this call. */
+export async function callToolOfAiService(
+  tool: Tool,
+  args: Record<string, unknown>,
+  { confirmed, signal }: { confirmed: boolean; signal: AbortSignal },
+): Promise<AiToolAnswer> {
+  const { path: route, method, body } = toolRequest(tool, args);
+  const answer = await askService(route, {
+    method,
+    headers: {
+      "content-type": "application/json",
+      ...(confirmed ? BY_THE_OWNER : {}),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal: AbortSignal.any([
+      signal,
+      AbortSignal.timeout(TOOL_CALL_TIMEOUT_MS),
+    ]),
+  });
+  return (await answer.json()) as AiToolAnswer;
 }
 
 /** The service as the chat model of the agent. */

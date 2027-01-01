@@ -18,7 +18,7 @@ import type { SubsystemList } from "../../core/lib/api.ts";
 // subsystem (ADR-0026 decision 6), and a subsystem that does not answer shows
 // as not started with how to start it (decision 9).
 
-const SETTINGS = { meName: "Ich", meId: "me", mcpServers: [] };
+const SETTINGS = { meName: "Ich", meId: "me" };
 
 const NOT_STARTED: SubsystemList = {
   subsystems: [

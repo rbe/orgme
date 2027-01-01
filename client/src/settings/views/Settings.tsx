@@ -8,7 +8,6 @@ import { InvoiceSellerSettings } from "../../invoices/components/InvoiceSellerSe
 import { AssistantSettings } from "../components/AssistantSettings.tsx";
 import { GeneralSettings } from "../components/GeneralSettings.tsx";
 import { ReminderSettings } from "../components/ReminderSettings.tsx";
-import { McpServers } from "../components/McpServers.tsx";
 import { CAPTURE_SYNTAX } from "../lib/captureSyntax.ts";
 import { SETTINGS_TEXTS } from "../lib/settingsTexts.ts";
 import { useSettingsSave } from "../lib/useSettingsSave.ts";
@@ -63,10 +62,6 @@ function StoredSettings({ settings }: { settings: AppSettings }) {
       <ReminderSettings />
       <AssistantSettings settings={settings} onChange={saveSwitch} />
       <InvoiceSellerSettings />
-      <McpServers
-        stored={settings.mcpServers}
-        onSave={(mcpServers) => save({ mcpServers })}
-      />
       <CaptureSyntax />
       <SaveState isSaving={isSaving} isSaved={isSaved} />
     </>

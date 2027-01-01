@@ -20,8 +20,8 @@ const errorText = (err: unknown) =>
   err instanceof Error ? err.message : String(err);
 
 /**
- * The owner's confirmation of a subsystem tool that reaches the internet
- * (W-39). „Ausführen“ runs the tool, „Abbrechen“, Escape and a click on the
+ * The owner's confirmation of a tool that reaches the internet (W-39), of a
+ * subsystem or of the AI service. „Ausführen“ runs the tool, „Abbrechen“, Escape and a click on the
  * backdrop drop it and send nothing.
  */
 export function ConfirmActionDialog({ action, onAnswered }: Props) {
@@ -35,9 +35,9 @@ export function ConfirmActionDialog({ action, onAnswered }: Props) {
     let line: string;
     try {
       const result = await api.ai.confirmAction(action.id);
-      line = result.ok
-        ? `${tool}: ${result.text}`
-        : t("failed", { tool, detail: result.text });
+      if (!result.ok) line = t("failed", { tool, detail: result.text });
+      else if (action.inAnswer) line = t("confirmed", { tool });
+      else line = `${tool}: ${result.text}`;
     } catch (err) {
       line = t("failed", { tool, detail: errorText(err) });
     }
@@ -65,7 +65,11 @@ export function ConfirmActionDialog({ action, onAnswered }: Props) {
     <Modal onClose={cancel} labelledBy={titleId}>
       <h2 id={titleId}>{t("confirmTitle")}</h2>
       <div className="agt-confirm">
-        <p>{t("confirmText", { subsystem: action.subsystem })}</p>
+        <p>
+          {action.inAnswer
+            ? t("confirmTextAi")
+            : t("confirmText", { subsystem: action.subsystem })}
+        </p>
         <p className="agt-confirm-tool">{tool}</p>
         <p>{action.description}</p>
         {args.length > 0 && (

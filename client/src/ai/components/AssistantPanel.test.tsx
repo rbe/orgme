@@ -17,13 +17,14 @@ import {
   LOCAL_AI,
   NO_AI_SET_UP,
 } from "../testing/aiStates.ts";
+import type { AiServiceTools } from "../lib/aiServiceSettings.ts";
 import { AssistantPanel } from "./AssistantPanel.tsx";
 import { AssistantPanelProvider } from "../lib/assistantPanel.tsx";
 import { AI_STATE_QUERY_KEY } from "../lib/useAiState.ts";
 import { useAssistantPanel } from "../lib/useAssistantPanel.ts";
 
 // The global assistant panel (ADR-0007, slice 2): it names the receiver and
-// the enabled MCP servers before the first question, shows no input without an
+// the tools of the AI service before the first question, shows no input without an
 // AI, closes with „Schließen“ or Escape and returns focus to the
 // button that opened it.
 
@@ -34,8 +35,16 @@ const SETTINGS: AppSettings = {
   aiThinking: false,
   aiCaptureClassify: false,
   aiSubsystemTools: {},
-  mcpServers: [],
 };
+
+const NO_TOOLS: AiServiceTools = {
+  webFetch: { apps: [] },
+  braveSearch: { apps: [], keySet: false },
+  memory: { apps: [], available: true },
+  servers: [],
+};
+
+const ON = ["orgme"];
 
 function json(body: unknown) {
   return {
@@ -72,12 +81,14 @@ function renderApp(
   settings: AppSettings,
   ai: AiState = LOCAL_AI,
   subsystems: ReturnType<typeof subsystem>[] | null = [],
+  tools: AiServiceTools | null = NO_TOOLS,
 ) {
   const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
     if (url === "/api/settings") return json(settings);
     if (url === "/api/ai/status") return json(ai);
     if (url === "/api/subsystems" && subsystems) return json({ subsystems });
+    if (url === "/api/ai/service/settings/tools" && tools) return json(tools);
     if (url.startsWith("/api/ai/agent/thread/")) return json({ exists: false });
     throw new Error(`unexpected ${url}`);
   });
@@ -196,33 +207,54 @@ describe("AssistantPanel", () => {
     ).toBeTruthy();
   });
 
-  it("adds the MCP line only for enabled servers", async () => {
-    renderApp({
-      ...SETTINGS,
-      mcpServers: [
-        { name: "Mail", transport: "http", url: "http://x", enabled: true },
-        { name: "Aus", transport: "http", url: "http://y", enabled: false },
-        { name: "Wetter", transport: "http", url: "http://z", enabled: true },
+  const toolsLine = /^Weitere Werkzeuge, denen der Assistent/;
+
+  it("names each tool of the AI service that is on, and says that it asks first", async () => {
+    renderApp(SETTINGS, LOCAL_AI, [], {
+      webFetch: { apps: ON },
+      braveSearch: { apps: ON, keySet: true },
+      memory: { apps: ON, available: true },
+      servers: [
+        { name: "wetter", apps: ON, tools: [{}] },
+        { name: "aus", apps: [], tools: [{}] },
+        { name: "leer", apps: ON, tools: null },
       ],
     });
     await openPanel();
-    expect(
-      await screen.findByText(
-        "Der Assistent kann diese Daten an deine MCP-Server weitergeben: Mail, Wetter.",
-      ),
-    ).toBeTruthy();
+    expect((await screen.findByText(toolsLine)).textContent).toBe(
+      "Weitere Werkzeuge, denen der Assistent diese Daten geben kann: Webseite lesen, Brave Search, Gedächtnis und wetter. Bevor etwas ins Internet oder an einen MCP-Server geht, fragt er.",
+    );
   });
 
-  it("has no MCP line when no server is enabled", async () => {
-    renderApp({
-      ...SETTINGS,
-      mcpServers: [
-        { name: "Aus", transport: "http", url: "http://y", enabled: false },
-      ],
+  it("does not speak of a question when only the memory is on", async () => {
+    renderApp(SETTINGS, LOCAL_AI, [], {
+      ...NO_TOOLS,
+      memory: { apps: ON, available: true },
     });
     await openPanel();
-    await screen.findByText(/^Fragen gehen mit Daten aus/);
-    expect(screen.queryByText(/MCP-Server weitergeben/)).toBeNull();
+    expect((await screen.findByText(toolsLine)).textContent).toMatch(
+      /Gedächtnis\.$/,
+    );
+  });
+
+  it("names no tool that is on and cannot work", async () => {
+    renderApp(SETTINGS, LOCAL_AI, [], {
+      ...NO_TOOLS,
+      braveSearch: { apps: ON, keySet: false },
+      memory: { apps: ON, available: false },
+    });
+    await openPanel();
+    await screen.findByRole("textbox", { name: "Nachricht" });
+    expect(screen.queryByText(toolsLine)).toBeNull();
+  });
+
+  it("says so when the list of the tools does not load, and the chat works", async () => {
+    renderApp(SETTINGS, LOCAL_AI, [], null);
+    await openPanel();
+    expect(
+      await screen.findByText(/^Die Liste der weiteren Werkzeuge/),
+    ).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: "Nachricht" })).toBeTruthy();
   });
 
   it("names a host outside this machine as such", async () => {

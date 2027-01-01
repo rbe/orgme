@@ -5,8 +5,8 @@
  * - `.index.json` — a **cache** of the markdown files: rebuilt from them on
  *   startup, partially updated on writes, saved on a debounce. Losing it
  *   loses nothing.
- * - `settings.json` — the owner's **settings** (name, AI provider, API key,
- *   MCP servers): not derivable from anything, so written through at once
+ * - `settings.json` — the owner's **settings** (name, switches of
+ *   the assistant): not derivable from anything, so written through at once
  *   and never overwritten while unreadable (ORGME-SETTINGS-IN-INDEX).
  *
  * All public methods are synchronous (matches the original SQLite API surface).

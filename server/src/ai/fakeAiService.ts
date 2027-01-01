@@ -19,8 +19,10 @@ import {
   AI_CLIENT_DIR_VARIABLE,
   AI_STATUS_PATH,
   AI_URL_VARIABLE,
+  TOOLS_PATH,
   TOKEN_FILE_NAME,
   type AiStatus,
+  type Tool,
 } from "@rbe/orgme-contract";
 import { generateSelfSignedCertificate } from "../core/tlsCert.ts";
 
@@ -78,6 +80,12 @@ export interface FakeAiService {
   status: AiStatus;
   /** Runs before the answer of `/status`, so a test can let it wait or fail. */
   beforeStatus: (() => Promise<number>) | null;
+  /** The answer of `GET /tools`. Null is a service of an older version, which has no such route. */
+  tools: Tool[] | null;
+  /** The requests of `POST /tools/{name}`. */
+  toolCalls: SeenRequest[];
+  /** The answer to each call of a tool. */
+  toolReply: { status: number; body: unknown } | "hang";
   /** The next answers. After them comes `{ answer: "Fertig." }`. */
   script: FakeReply[];
   /** When set, the answer to every question. `hang` also holds the settings routes. */
@@ -182,11 +190,22 @@ export async function startFakeAiService(): Promise<FakeAiService> {
       sendJson(res, status, status === 200 ? fake.status : {});
       return;
     }
+    if (url === TOOLS_PATH) {
+      const { tools } = fake;
+      sendJson(res, tools ? 200 : 404, tools ? { tools } : { error: "none" });
+      return;
+    }
     const body = text ? JSON.parse(text) : null;
     const seen = { method, path: url, headers, body };
     res.once("close", () => {
       if (!res.writableFinished) gone.emit("gone");
     });
+    if (url.startsWith(`${TOOLS_PATH}/`)) {
+      fake.toolCalls.push(seen);
+      const { toolReply } = fake;
+      if (toolReply !== "hang") sendJson(res, toolReply.status, toolReply.body);
+      return;
+    }
     if (url !== AI_CHAT_PATH) {
       fake.others.push(seen);
       if (fake.always === "hang") return;
@@ -206,6 +225,9 @@ export async function startFakeAiService(): Promise<FakeAiService> {
     questions: [],
     others: [],
     status: LOCAL_AI,
+    tools: null,
+    toolCalls: [],
+    toolReply: { status: 200, body: { text: "Ergebnis", failed: false } },
     beforeStatus: null,
     script: [],
     always: null,

@@ -3,14 +3,11 @@ import { SystemMessage, type BaseMessage } from "@langchain/core/messages";
 import type { DynamicStructuredTool } from "@langchain/core/tools";
 import { createChatModel } from "../models.ts";
 import { createCheckpointer } from "../checkpointer.ts";
-import { createMCPClient } from "../mcp.ts";
 import { withTextOnlyToolResults } from "../textOnly.ts";
 import type { AgentConfig } from "../types.ts";
 
 export interface ReActAgentResult {
   agent: ReturnType<typeof createReactAgent>;
-  /** Call after the request completes to close MCP server connections */
-  cleanup: () => Promise<void>;
   /**
    * The graph's `recursionLimit` for `maxIterations`: one model step and one
    * tool step per iteration, plus the final model step. Pass it in the run's
@@ -37,7 +34,7 @@ function modelInput(systemPrompt: string | undefined) {
 }
 
 /**
- * Build a ReAct agent with optional MCP tools, local tools, and a checkpointer.
+ * Build a ReAct agent with its tools and a checkpointer.
  * The agent uses LangGraph's prebuilt createReactAgent under the hood.
  */
 export async function buildReactAgent(
@@ -45,14 +42,7 @@ export async function buildReactAgent(
 ): Promise<ReActAgentResult> {
   const model = createChatModel(config.connection);
 
-  const mcp = config.mcpServers?.length
-    ? await createMCPClient(config.mcpServers)
-    : { tools: [], cleanup: async () => {} };
-
-  const tools: DynamicStructuredTool[] = [
-    ...mcp.tools,
-    ...((config.additionalTools as DynamicStructuredTool[]) ?? []),
-  ];
+  const tools = (config.additionalTools as DynamicStructuredTool[]) ?? [];
 
   const checkpointer = createCheckpointer(config.checkpointPath);
 
@@ -65,7 +55,6 @@ export async function buildReactAgent(
 
   return {
     agent,
-    cleanup: mcp.cleanup,
     recursionLimit: recursionLimitFor(config.maxIterations),
   };
 }

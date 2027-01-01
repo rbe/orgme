@@ -26,7 +26,13 @@ const DE = {
   questionsGoTo: "Fragen gehen mit Daten aus {sources} an {receiver}.",
   notOn:
     "Noch nicht eingeschaltet: {names}. Einschalten unter Einstellungen → KI-Assistent.",
-  mcp: "Der Assistent kann diese Daten an deine MCP-Server weitergeben: {names}.",
+  webFetch: "Webseite lesen",
+  memory: "Gedächtnis",
+  tools:
+    "Weitere Werkzeuge, denen der Assistent diese Daten geben kann: {names}.",
+  toolsAsk: "Bevor etwas ins Internet oder an einen MCP-Server geht, fragt er.",
+  toolsUnknown:
+    "Die Liste der weiteren Werkzeuge aus den KI-Einstellungen wurde nicht geladen. Der Assistent kann sie trotzdem haben.",
 };
 
 export const RECEIVER_TEXTS: Texts<keyof typeof DE> = {
@@ -48,7 +54,13 @@ export const RECEIVER_TEXTS: Texts<keyof typeof DE> = {
     events: "events",
     questionsGoTo: "Questions go with data from {sources} to {receiver}.",
     notOn: "Not turned on yet: {names}. Turn on under Settings → AI assistant.",
-    mcp: "The assistant can pass this data on to your MCP servers: {names}.",
+    webFetch: "Read web page",
+    memory: "Memory",
+    tools: "More tools that the assistant can give this data to: {names}.",
+    toolsAsk:
+      "It asks before anything goes to the internet or to an MCP server.",
+    toolsUnknown:
+      "The list of the other tools from the AI settings did not load. The assistant can still have them.",
   },
 };
 
@@ -108,14 +120,36 @@ export function assistantOffLine(
   return translator(RECEIVER_TEXTS, language)("notOn", { names });
 }
 
-/** The enabled MCP servers of the settings: a model may pass tool results on to them. Null when none is enabled. */
-export function assistantMcpLine(
-  servers: readonly { name: string; enabled: boolean }[],
+/** What the owner switched on for OrgMe in the AI service, or `unknown` when the list did not load. */
+export type AssistantTools =
+  | "unknown"
+  | {
+      webFetch: boolean;
+      braveSearch: boolean;
+      memory: boolean;
+      /** The names of the MCP servers. */
+      servers: string[];
+    };
+
+/**
+ * The tools of the AI service that the assistant has: the model can pass data
+ * on to them (ADR-0007 decision 6). Null when there is none.
+ */
+export function assistantToolsLine(
+  tools: AssistantTools,
   language: Language,
 ): string | null {
-  const names = servers.filter((s) => s.enabled).map((s) => s.name);
+  const t = translator(RECEIVER_TEXTS, language);
+  if (tools === "unknown") return t("toolsUnknown");
+  const { webFetch, braveSearch, memory, servers } = tools;
+  const names = [
+    ...(webFetch ? [t("webFetch")] : []),
+    ...(braveSearch ? ["Brave Search"] : []),
+    ...(memory ? [t("memory")] : []),
+    ...servers,
+  ];
   if (names.length === 0) return null;
-  return translator(RECEIVER_TEXTS, language)("mcp", {
-    names: names.join(", "),
-  });
+  const line = t("tools", { names: nameList(names, language) });
+  const asks = webFetch || braveSearch || servers.length > 0;
+  return asks ? `${line} ${t("toolsAsk")}` : line;
 }

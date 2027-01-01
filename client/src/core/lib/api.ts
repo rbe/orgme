@@ -44,7 +44,6 @@ export type {
   Entry,
   AppSettings,
   CalendarEvent,
-  MCPServerConfig,
   SubsystemList,
   SubsystemSearchHit,
   SubsystemSearchResult,
@@ -55,7 +54,10 @@ export type {
   SubsystemTimelineResult,
 } from "../../../../shared/src/kernel/types.ts";
 
-import type { AiServiceSettings } from "../../ai/lib/aiServiceSettings.ts";
+import type {
+  AiServiceSettings,
+  AiServiceTools,
+} from "../../ai/lib/aiServiceSettings.ts";
 import type { AiState } from "../../../../shared/src/ai/aiTypes.ts";
 import type {
   EntityType,
@@ -86,6 +88,8 @@ export interface ConfirmAction {
   /** The id for `POST /api/ai/actions/:id/confirm` and `.../cancel`. */
   id: string;
   subsystem: string;
+  /** The answer waits for the dialog and goes on with the result of the tool. */
+  inAnswer?: boolean;
   /** The name of the tool in the assistant, such as `reelbox_download`. */
   tool: string;
   description: string;
@@ -101,6 +105,7 @@ export interface AgentStreamEvent {
     | "tool_start"
     | "tool_end"
     | "confirm"
+    | "confirm_expired"
     | "done"
     | "error";
   action?: ConfirmAction;
@@ -342,6 +347,9 @@ export const api = {
     /** The settings of the AI service, through the OrgMe server (ADR-0007 decision 9). */
     serviceSettings: () =>
       req<AiServiceSettings>("GET", "/ai/service/settings"),
+    /** The tools of the AI service that the owner can switch on for OrgMe. */
+    serviceTools: () =>
+      req<AiServiceTools>("GET", "/ai/service/settings/tools"),
     saveServiceSettings: (settings: AiServiceSettings) =>
       req<AiServiceSettings>("PUT", "/ai/service/settings", settings),
     serviceModels: (question: {

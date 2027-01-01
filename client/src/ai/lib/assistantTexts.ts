@@ -31,10 +31,14 @@ const DE = {
   send: "Nachricht senden",
   confirmTitle: "Aktion bestätigen",
   confirmText: "{subsystem} möchte eine Verbindung ins Internet aufbauen.",
+  confirmTextAi:
+    "Der Assistent möchte ein Werkzeug benutzen, das nicht zu OrgMe gehört. Die Angaben unten gehen an das Ziel.",
   target: "Ziel: {hosts}",
   run: "Ausführen",
   cancel: "Abbrechen",
   failed: "{tool} fehlgeschlagen: {detail}",
+  confirmed: "{tool}: bestätigt.",
+  expired: "{tool}: nach 10 Minuten ohne Antwort abgelaufen, nichts gesendet.",
   cancelled: "{tool}: abgebrochen, nichts gesendet.",
   cancelUnconfirmed:
     "{tool}: abgebrochen, nichts gesendet. (Absage nicht bestätigt: {detail})",
@@ -74,10 +78,14 @@ export const ASSISTANT_TEXTS: Texts<AssistantText> = {
     send: "Send the message",
     confirmTitle: "Confirm the action",
     confirmText: "{subsystem} wants to connect to the internet.",
+    confirmTextAi:
+      "The assistant wants to use a tool that is not part of OrgMe. The details below go to the target.",
     target: "Target: {hosts}",
     run: "Run",
     cancel: "Cancel",
     failed: "{tool} failed: {detail}",
+    confirmed: "{tool}: confirmed.",
+    expired: "{tool}: no answer in 10 minutes, nothing sent.",
     cancelled: "{tool}: cancelled, nothing sent.",
     cancelUnconfirmed:
       "{tool}: cancelled, nothing sent. (The cancel was not confirmed: {detail})",
