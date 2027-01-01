@@ -45,7 +45,7 @@ function stubApi(list: SubsystemList) {
     if (url === "/api/settings") return answer(200, SETTINGS);
     if (url === BOARD_API) {
       return answer(200, {
-        path: "/data/dashboard.md",
+        path: "/data/board.md",
         revision: "0a",
         markdown:
           "# Arbeit\n\n## Wiki\nid: wiki\n\n- [Wiki](https://wiki.example) role=docs\n",

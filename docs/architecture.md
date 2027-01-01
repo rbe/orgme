@@ -41,8 +41,8 @@ OrgMe is this repository, `rbe/orgme`. Finance was a module of OrgMe until 2026-
 
 | Subsystem     | Repository        | Language          | Port in the pod | Port alone | UI package in OrgMe     | Jobs                        | Optional routes  |
 | ------------- | ----------------- | ----------------- | --------------- | ---------- | ----------------------- | --------------------------- | ---------------- |
-| `bookmarks`   | `rbe/bookmarks`   | Node, React       | 4173            | 8445       | `bookmarks/ui` v3.0.0   | none                        | none             |
-| `foodie`      | `rbe/foodie`      | Node, React       | 4174            | 8446       | `foodie/ui` v2.1.0      | question to the AI          | none             |
+| `bookmarks`   | `rbe/bookmarks`   | Node, React       | 4173            | 8445       | `bookmarks/ui` v4.1.0   | none                        | none             |
+| `foodie`      | `rbe/foodie`      | Node, React       | 4174            | 8446       | `foodie/ui` v2.1.1      | question to the AI          | none             |
 | `erechnung`   | `rbe/erechnung`   | Java              | 8082            | 8449       | `erechnung/ui` v1.6.1   | none                        | none             |
 | `finance`     | `rbe/finance`     | Node, React       | 4176            | 8452       | `@rbe/finance/ui` v0.1.1 | none                       | none             |
 | `odisee`      | `rbe/odisee`      | Grails, Groovy    | 8080            | 8448       | none, API only          | document generation         | none             |
@@ -99,7 +99,7 @@ With a token file, the own app of a subsystem cannot call its own API, because t
 ├── subsystems.json           the list of subsystems that the owner writes
 ├── journal/ entities/ …      the core data of OrgMe
 ├── orgme/                    token and mcp-token of OrgMe itself
-├── bookmarks/                token, tls/, dashboard.md
+├── bookmarks/                token, tls/, board.md
 ├── foodie/                   token, tls/, tagebuch.json, planer/
 ├── erechnung/                token, tls/, the invoice files
 ├── finance/                  token, tls/, tx_YYYY-MM.json, meta_YYYY-MM.json, fdv2_*.json
