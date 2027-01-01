@@ -48,7 +48,7 @@
     "@lexical/utils": "^0.42.0",
     "@modelcontextprotocol/sdk": "1.32.1",
     "@rbe/finance": "github:rbe/finance#v0.1.1",
-    "@rbe/orgme-ai": "github:rbe/orgme-ai#c8485f5bd2b90bec24c8b71330f4ffc627a01ff6",
+    "@rbe/orgme-ai": "github:rbe/orgme-ai#v0.7.0",
     "@rbe/orgme-contract": "github:rbe/orgme-contract#v0.20.0",
     "@rbe/orgme-ui": "github:rbe/orgme-ui#v0.1.2",
     "@tanstack/react-query": "^5.45.1",
