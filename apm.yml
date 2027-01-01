@@ -5,7 +5,7 @@ targets:
 dependencies:
   apm:
     - git: rbe/ralfskills
-      ref: v0.51.0
+      ref: v0.52.0
       skills:
         - r-plan
         - r-develop
@@ -21,6 +21,7 @@ dependencies:
         - r-privacy
         - r-api-design
         - r-component-upgrade
+        - r-upgrade-all
         - r-observability
         - r-performance
         - r-skills-review
