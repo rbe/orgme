@@ -7,7 +7,7 @@ import {
   render,
   screen,
 } from "@testing-library/react";
-import { MemoryRouter, useLocation } from "react-router-dom";
+import { Link, MemoryRouter, useLocation } from "react-router-dom";
 import { ReminderSettings } from "../../settings/components/ReminderSettings.tsx";
 import { useDailyReminder } from "./useDailyReminder.ts";
 
@@ -49,6 +49,7 @@ function Page() {
   return (
     <>
       <p>{useLocation().pathname}</p>
+      <Link to="/todos">Aufgaben</Link>
       <ReminderSettings />
     </>
   );
@@ -168,6 +169,23 @@ describe("the message of the day", () => {
     expect(screen.getByText(/speichert nichts für OrgMe/)).toBeTruthy();
   });
 
+  it("warns once and reads nothing when the browser stops keeping the day", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    FakeNotification.permission = "granted";
+    localStorage.setItem("orgme.reminders", "on");
+    const write = vi.spyOn(Storage.prototype, "setItem");
+    write.mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError");
+    });
+    openOrgMe();
+    await pass(120_000);
+    write.mockRestore();
+    expect(warn.mock.calls.map(([, name]) => name)).toEqual(["StorageError"]);
+    warn.mockRestore();
+    expect(fetch).not.toHaveBeenCalled();
+    expect(FakeNotification.shown).toEqual([]);
+  });
+
   it("says that a browser without messages cannot show one", async () => {
     vi.stubGlobal("Notification", undefined);
     Reflect.deleteProperty(window, "Notification");
@@ -182,6 +200,7 @@ describe("the message of the day", () => {
     openOrgMe();
     await turnOn();
     expect(FakeNotification.shown).toEqual([]);
+    fireEvent.click(screen.getByRole("link", { name: "Aufgaben" }));
     await pass(120_000);
     expect(warn.mock.calls).toEqual([
       ["[reminder] the look at what is due failed:", "Error"],

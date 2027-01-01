@@ -17,10 +17,10 @@ The page Heute lists the follow-ups that are due, and the browser shows one mess
 - size: normal, because it adds one filter to a route and one small part to the client, and stores nothing on the server.
 - boundary: the server filters the entries by follow-up, `client/src/calendar/lib/` decides what is due and when the message comes, the shell only starts the look, and Einstellungen only shows the switch.
 - security: a new query value `followUpUntil` behind the sign-in that exists. A value that is no date answers `400`.
-- privacy: the message shows the first three texts, and the system of the owner can keep them in its message list. The hint at the switch says so, and the switch starts with off. Nothing leaves the machine and nothing is logged.
+- privacy: the message shows the first three texts, and the system of the owner can keep them in its message list. The hint at the switch says so, and the switch starts with off. OrgMe sends nothing out of the machine, and a warning holds only the name of an error.
 - ux-ui-design: the switch is the one that Einstellungen uses, so a keyboard reaches it. If the browser refuses the permission, a text under the switch says what to do. All texts are German and English.
 - api-design: `GET /api/entries` gets `followUpUntil`, which works as `dueUntil` does. The `orgme-api` skill names it.
-- observability: a look that fails writes one warning to the console of the browser, and the next look tries again. The page Heute shows its own error.
+- observability: a row of failed looks writes one warning to the console of the browser. A failed read is tried again at the next look. A message that the browser cannot show is not. The page Heute shows its own error.
 - performance: after 8:00 one look reads the entries once for that day, in three requests. Later looks that day read only the storage of the browser.
 
 ## Develop
@@ -33,4 +33,23 @@ The page Heute lists the follow-ups that are due, and the browser shows one mess
 
 ## Review
 
-Not invoked yet.
+The six check agents and `r-reviewer` read the change. `r-reviewer` then read the fixes once more. The session checked and corrected each finding.
+
+- security: no secret in the diff, and `followUpUntil` is checked as a date.
+- privacy: fixed: the warning logged the whole error, and the hint at the switch did not say that the system can keep the message.
+- ux-ui-design: fixed: one text stood for three causes. Each cause now has its own text in both languages. Left alone: `CLAUDE.md` names no UI language, and [ADR-0026](../adr/ADR-0026.md) decision 10 does.
+- api-design: no finding.
+- observability: fixed: a failed look raised the alert of the shell each minute.
+- performance: no finding, no claim of a gain.
+- r-reviewer: fixed: tests for the shell, for Einstellungen, and for off and on again on one day, the text of the new ADR, one warning also after a change of the page, and no read when the browser keeps no day.
+- method rule, name rule, and pattern: the functions are small, and what is due stands only in `dueToday.ts`.
+- Gates with `TOOLS=host`: `make editorconfig`, `make format`, `make lint`, `make test` (no test skipped), `make integration`, and `make coverage` passed.
+- Heute and Einstellungen were seen in a browser with the demo data. The message came with the right texts, with a stand-in for the message function of the browser.
+- Left alone: no test on a Mac. So it is not tested that Safari, or a browser with the own certificate of OrgMe, shows the message.
+- plan: proven: Heute lists the follow-ups that are due, each entry once, `client/src/calendar/views/Today.test.tsx`.
+- plan: proven: `followUpUntil` filters the entries and refuses a value that is no date, `server/src/journal/repeatingTask.test.ts`.
+- plan: proven: one message a day from 8:00 on, off at the start, and a click opens Heute, `client/src/calendar/lib/useDailyReminder.test.tsx`.
+- plan: proven: the shell starts the look on each page, `client/src/core/components/Layout.test.tsx`.
+- plan: proven: Einstellungen has the switch, `client/src/settings/views/Settings.autosave.test.tsx`.
+- plan: proven: the switch says why the browser shows no message, `client/src/calendar/lib/useDailyReminder.test.tsx`.
+- regression: none, this change fixes no fault.

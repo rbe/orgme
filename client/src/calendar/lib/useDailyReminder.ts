@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTexts, type Translate } from "../../core/lib/language.ts";
 import type { Entry } from "../../core/lib/api.ts";
@@ -48,35 +48,38 @@ export function useDailyReminder() {
   const on = useRemindersOn();
   const t = useTexts(REMINDER_TEXTS);
   const navigate = useNavigate();
+  // Another page starts the effect again, and the row of failures goes on.
+  const hasFailed = useRef(false);
 
   useEffect(() => {
     if (!on) return;
-    let hasFailed = false;
 
     async function look() {
       const today = todayStr();
       if (new Date().getHours() < FIRST_HOUR || wasReminded(today)) return;
+      // Without storage, the message would come again at each look.
+      if (!rememberReminded("")) throw new DOMException("", "StorageError");
       const due = await readDueEntries(today);
       // Another look can have shown the message while this one read.
       if (wasReminded(today)) return;
-      if (!rememberReminded(today)) throw new DOMException("", "StorageError");
+      rememberReminded(today);
       const entries = [...due.overdue, ...due.dueToday, ...due.followUps];
       if (entries.length > 0) showMessage(entries, t, () => navigate("/today"));
     }
 
     /** One warning for a row of failures. It holds no text of an entry. */
     function warn(err: unknown) {
-      if (!hasFailed)
+      if (!hasFailed.current)
         console.warn(
           "[reminder] the look at what is due failed:",
           err instanceof Error ? err.name : "unknown",
         );
-      hasFailed = true;
+      hasFailed.current = true;
     }
 
     const lookAndWarn = () =>
       void look().then(() => {
-        hasFailed = false;
+        hasFailed.current = false;
       }, warn);
 
     lookAndWarn();
