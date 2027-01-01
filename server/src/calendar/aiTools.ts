@@ -1,6 +1,9 @@
 import { tool } from "@langchain/core/tools";
 import { z } from "zod";
+import { getSettings } from "../settings/settings.ts";
+import { readShownDates } from "./icloud/syncState.ts";
 import { getStore, type EntryRow } from "../core/store.ts";
+import { isWholeDays } from "../../../shared/src/journal/eventLength.ts";
 import { isDateKey } from "../../../shared/src/kernel/dateKey.ts";
 
 /**
@@ -40,14 +43,42 @@ function monthsBetween(from: string, to: string): string[] {
   return months;
 }
 
+/** The first day of the event within the range, or `null`. */
+function eventDayInRange(e: EntryRow, from: string, to: string): string | null {
+  if (e.date > to || (e.last_day ?? e.date) < from) return null;
+  return e.date < from ? from : e.date;
+}
+
 /** The date the calendar shows the entry on within the range, or `null`. */
 function dateInRange(e: EntryRow, from: string, to: string): string | null {
   const inRange = (d: string | null) => (d && d >= from && d <= to ? d : null);
   return (
-    (e.type === "event" ? inRange(e.date) : null) ??
+    (e.type === "event" ? eventDayInRange(e, from, to) : null) ??
     inRange(e.deadline) ??
     inRange(e.follow_up)
   );
+}
+
+/** The dates of iCloud that OrgMe only shows. They have no entry, so no id. */
+function shownRows(from: string, to: string) {
+  return readShownDates(getSettings().dataDir)
+    .filter(({ date, lastDay }) => date <= to && lastDay >= from)
+    .map(({ date, time, length, title, location }) => ({
+      date: date < from ? from : date,
+      type: "event",
+      content: [isWholeDays(length) ? "" : time, title, location ?? ""]
+        .filter(Boolean)
+        .join(" · ")
+        .slice(0, 300),
+      onlyInICloud: true,
+    }));
+}
+
+/** What `list_events` answers: the calendar and the dates of iCloud, oldest first. */
+function eventRowsForAI(from: string, to: string) {
+  return [...calendarRowsForAI(from, to), ...shownRows(from, to)]
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(0, MAX_EVENT_ROWS);
 }
 
 /** Rows of the calendar between `from` and `to`, at most 50, oldest first. */
@@ -82,12 +113,12 @@ export function createCalendarTools() {
         return JSON.stringify({
           error: `The range is longer than ${MAX_RANGE_DAYS} days.`,
         });
-      return JSON.stringify(calendarRowsForAI(from, to));
+      return JSON.stringify(eventRowsForAI(from, to));
     },
     {
       name: "list_events",
       description:
-        "Calendar entries between two dates (inclusive, at most 92 days): events on their date, tasks on their deadline or follow-up date. At most 50 rows, oldest first.",
+        "Calendar entries between two dates (inclusive, at most 92 days): events on their date, tasks on their deadline or follow-up date. At most 50 rows, oldest first. A row with onlyInICloud is a date of a series or an invitation: it has no id, and only Apple Calendar changes it.",
       schema: z.object({ from: dateKeySchema, to: dateKeySchema }),
     },
   );

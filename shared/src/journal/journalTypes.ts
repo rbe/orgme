@@ -42,6 +42,12 @@ export interface Entry {
   follow_up: string | null;
   /** The repeat rule of a task, as `1m` or `1m@31` (ADR-2027-01-01-6ey). */
   repeat: string | null;
+  /** The length of an event, as `90m` or `2d` (ADR-2027-01-01-rs6 rule 4). */
+  duration: string | null;
+  /** The last day of an event that is longer than its first day. */
+  last_day: string | null;
+  /** The place of an event, from iCloud. */
+  location: string | null;
   deleted: number;
   created_at: string;
   updated_at: string;

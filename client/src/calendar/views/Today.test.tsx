@@ -59,7 +59,10 @@ function stubEntries(
     "fetch",
     vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
-      let body: unknown = url.startsWith("/api/entries") ? [] : {};
+      const isList =
+        url.startsWith("/api/entries") ||
+        url.startsWith("/api/calendar/icloud/dates");
+      let body: unknown = isList ? [] : {};
       if (url.startsWith("/api/entries?date=")) body = captured;
       else if (url.startsWith("/api/entries?deadline=")) body = due;
       else if (url.includes(`dueUntil=${addDaysToKey(todayStr(), -1)}`))

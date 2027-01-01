@@ -355,9 +355,44 @@
 }
 
 .ec-meta-date,
-.ec-meta-time {
+.ec-meta-time,
+.ec-meta-place {
   color: var(--muted);
   font-size: var(--text-sm);
+}
+
+.ec-event-field {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.ec-event-check {
+  font-size: var(--text-sm);
+  min-height: 24px;
+}
+
+.ec-event-value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.ec-field-error {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--bad);
+}
+
+.ec-length-inp {
+  width: 6rem;
+}
+
+@media (max-width: 700px) {
+  .ec-event-check {
+    min-height: 40px;
+  }
 }
 
 .ec-inp-sm {

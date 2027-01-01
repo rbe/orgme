@@ -1,7 +1,7 @@
 {
   "name": "orgme",
   "private": true,
-  "version": "0.10.0",
+  "version": "0.11.0",
   "type": "module",
   "files": [
     "dist/server.cjs"
@@ -48,7 +48,7 @@
     "@lexical/utils": "^0.42.0",
     "@modelcontextprotocol/sdk": "1.32.1",
     "@rbe/finance": "github:rbe/finance#v0.1.1",
-    "@rbe/orgme-ai": "github:rbe/orgme-ai#023ae4f642841eabd2f50d30780a719f74d34baf",
+    "@rbe/orgme-ai": "github:rbe/orgme-ai#v0.6.0",
     "@rbe/orgme-contract": "github:rbe/orgme-contract#b2aebd80ef50cc5684d5fc3acd6828c243ff6185",
     "@rbe/orgme-ui": "github:rbe/orgme-ui#v0.1.2",
     "@tanstack/react-query": "^5.45.1",
@@ -59,6 +59,7 @@
     "ernaehrung": "github:rbe/ernaehrung#v1.8.0",
     "express": "^4.21.2",
     "gray-matter": "^4.0.3",
+    "ical.js": "2.2.1",
     "lexical": "^0.42.0",
     "lucide-react": "^1.7.0",
     "prismjs": "^1.30.0",
@@ -68,6 +69,7 @@
     "react-router-dom": "^7.18.4",
     "reelbox": "github:rbe/reelbox#v1.10.0",
     "remark-gfm": "^4.0.1",
+    "tsdav": "2.5.3",
     "undici": "^7.16.0",
     "uuid": "^14.0.2",
     "zod": "^4.6.7"

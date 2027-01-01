@@ -27,9 +27,14 @@ const ENCODING = "utf8";
  * the write fails partway through.
  *
  * Caller is responsible for ensuring `path.dirname(filePath)` already
- * exists (unchanged from prior direct-`writeFileSync` behaviour).
+ * exists (unchanged from prior direct-`writeFileSync` behaviour). A file with a
+ * secret passes `mode`, which the temp file has from the start.
  */
-export function atomicWriteFileSync(filePath: string, data: string): void {
+export function atomicWriteFileSync(
+  filePath: string,
+  data: string,
+  mode?: number,
+): void {
   const dir = path.dirname(filePath);
   const base = path.basename(filePath);
   const suffix = `${process.pid}-${crypto.randomBytes(6).toString("hex")}`;
@@ -39,7 +44,7 @@ export function atomicWriteFileSync(filePath: string, data: string): void {
   const tmpFile = path.join(dir, `.${base}.tmp-${suffix}`);
 
   try {
-    fs.writeFileSync(tmpFile, data, ENCODING);
+    fs.writeFileSync(tmpFile, data, { encoding: ENCODING, mode });
     fs.renameSync(tmpFile, filePath);
   } finally {
     // On success the rename already moved tmpFile away, so this is a no-op.

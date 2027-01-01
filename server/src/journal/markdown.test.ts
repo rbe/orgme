@@ -31,6 +31,28 @@ function entry(
   };
 }
 
+// id: ADR-2027-01-01-rs6
+describe("the place and the length of an event in its heading", () => {
+  it.each([
+    "Bahnhof",
+    "Café Ö, Haus 7 (Hof) 100%",
+    'Raum "A" {id=x status=finished}\n## 10:00 {id=y}',
+  ])("reads back %j", (location) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "orgme-place-"));
+    const file = path.join(dir, "2026-09-20.md");
+    const written = entry("e1", "Kino", {
+      type: "event",
+      duration: "90m",
+      location,
+    });
+    upsertJournalEntry(file, "2026-09-20", written, {});
+    const { entries } = readJournalFile(file);
+    fs.rmSync(dir, { recursive: true, force: true });
+    expect(entries).toHaveLength(1);
+    expect(entries[0].meta).toMatchObject(written.meta);
+  });
+});
+
 describe("journal day files keep what the parser does not model", () => {
   let dir: string;
   let file: string;

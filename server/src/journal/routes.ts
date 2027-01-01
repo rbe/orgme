@@ -10,14 +10,18 @@ import {
   type ParsedJournalEntry,
 } from "./markdown.ts";
 import { indexJournalFile } from "./indexer.ts";
+import { UnreadableDataFileError } from "../core/dataFile.ts";
 import { detectType } from "../ai/typeDetect.ts";
+import { isEventLength } from "../../../shared/src/journal/eventLength.ts";
 import { isDateKey } from "../../../shared/src/kernel/dateKey.ts";
 import {
   isRepeatRule,
   plainRepeatRule,
 } from "../../../shared/src/journal/repeatRule.ts";
-import { isValidJournalDate, journalPath, refsUsedBy } from "./dayFile.ts";
+import { rememberPurgedEvent } from "../calendar/icloud/syncState.ts";
+import { isValidJournalDate, journalPath } from "./dayFile.ts";
 import { addDueTasks, settleRepeatRule } from "./repeatingTask.ts";
+import { saveChangedEntry } from "./saveEntry.ts";
 import { v4 as uuidv4 } from "uuid";
 
 export const entriesRouter = Router();
@@ -129,11 +133,44 @@ function invalidRepeatError(repeat: unknown): string | null {
   return "Wiederholung muss eine Zahl von 1 bis 99 mit d, w, m oder y sein (z. B. 1m für jeden Monat)";
 }
 
+/** The German 400 message for a `duration` that is no length, or `null`. */
+function invalidLengthError(duration: unknown): string | null {
+  if (duration === undefined || duration === null || duration === "")
+    return null;
+  if (isEventLength(duration)) return null;
+  return "Dauer muss eine Zahl mit m für Minuten oder d für ganze Tage sein (z. B. 90m oder 2d)";
+}
+
+const ONLY_EVENT_HAS_LENGTH = "Nur ein Termin hat eine Dauer";
+
+const ENTRY_CHANGED =
+  "Der Eintrag wurde inzwischen geändert, zum Beispiel von einem Abgleich. Bitte neu öffnen und noch einmal ändern";
+
+/**
+ * True when the entry is no longer what the editor opened. Without this, a save
+ * during a sync would send the old text back to iCloud (ADR-2027-01-01-rs6
+ * rule 8).
+ */
+function hasChangedSince(
+  opened: Record<string, unknown>,
+  { meta, content }: ParsedJournalEntry,
+  date: string,
+): boolean {
+  const now = { content, date, time: meta.time, duration: meta.duration };
+  return Object.entries(now).some(
+    ([field, value]) =>
+      opened[field] !== undefined && (opened[field] ?? "") !== (value ?? ""),
+  );
+}
+
 /** The type of an entry after its text changed. */
 function typeOfEditedText(
   content: string,
   meta: ParsedJournalEntry["meta"],
 ): string {
+  // Only the type button ends an event, or an edit would end its sync
+  // (ADR-2027-01-01-rs6 rule 3).
+  if (meta.type === "event") return "event";
   const detected = detectType(content);
   // The text of a repeating task needs no marker to stay a task.
   const staysTask = meta.type === "task" && isRepeatRule(meta.repeat);
@@ -225,6 +262,7 @@ async function createEntry(req: Request, res: Response) {
     deadline?: string;
     follow_up?: string;
     repeat?: string;
+    duration?: string;
     assigneeIds?: string[];
     mentionIds?: string[];
     classify?: boolean;
@@ -237,7 +275,7 @@ async function createEntry(req: Request, res: Response) {
     assigneeIds = [],
     mentionIds = [],
   } = body;
-  let { type, date = todayStr(), time, deadline, repeat } = body;
+  let { type, date = todayStr(), time, deadline, repeat, duration } = body;
 
   if (!content)
     return res
@@ -253,7 +291,8 @@ async function createEntry(req: Request, res: Response) {
   const dateFieldError =
     invalidDateFieldError(req.body) ??
     invalidHeadingFieldError(req.body) ??
-    invalidRepeatError(repeat);
+    invalidRepeatError(repeat) ??
+    invalidLengthError(duration);
   if (dateFieldError) return res.status(400).json({ error: dateFieldError });
   if (repeat && type !== undefined && type !== "task")
     return res.status(400).json({ error: REPEATS_ONLY_TASK });
@@ -302,6 +341,11 @@ async function createEntry(req: Request, res: Response) {
     type = body.classify === true ? detectType(content) : "note";
   if (repeat) deadline ||= todayStr();
 
+  if (duration && type !== "event")
+    return res.status(400).json({ error: ONLY_EVENT_HAS_LENGTH });
+  // The time of typing says nothing about an event on another day.
+  if (type === "event" && !time && date !== todayStr()) duration ||= "1d";
+
   const id = uuidv4();
   // Local clock, like the file name (`todayStr`): `toISOString()` gave the
   // UTC time of day (ORGME-JOURNAL-UTC-TIME).
@@ -333,6 +377,7 @@ async function createEntry(req: Request, res: Response) {
         deadline,
         follow_up,
         repeat: repeat || undefined,
+        duration: duration || undefined,
         priority: priority as any,
         complexity: complexity as any,
         status: "open",
@@ -367,6 +412,9 @@ entriesRouter.put("/:id", (req, res) => {
     content,
     type,
     date,
+    time,
+    duration,
+    opened,
   } = req.body as any;
   if (date !== undefined && !isValidJournalDate(date)) {
     return res.status(400).json({
@@ -376,7 +424,8 @@ entriesRouter.put("/:id", (req, res) => {
   const dateFieldError =
     invalidDateFieldError(req.body) ??
     invalidHeadingFieldError(req.body) ??
-    invalidRepeatError(repeat);
+    invalidRepeatError(repeat) ??
+    invalidLengthError(duration);
   if (dateFieldError) return res.status(400).json({ error: dateFieldError });
   if (content !== undefined && typeof content !== "string")
     return res.status(400).json({ error: CONTENT_NOT_TEXT });
@@ -388,12 +437,16 @@ entriesRouter.put("/:id", (req, res) => {
     return res.status(404).json({ error: ENTRY_GONE_FROM_FILE });
   }
   const e = journal.entries[idx];
+  if (opened && hasChangedSince(opened, e, journal.date))
+    return res.status(409).json({ error: ENTRY_CHANGED });
   const before = { ...e.meta };
   if (status !== undefined) e.meta.status = status;
   if (priority !== undefined) e.meta.priority = priority || undefined; // "" clears
   if (complexity !== undefined) e.meta.complexity = complexity || undefined; // "" clears
   if (deadline !== undefined) e.meta.deadline = deadline || undefined; // "" clears
   if (follow_up !== undefined) e.meta.follow_up = follow_up || undefined; // "" clears
+  if (time) e.meta.time = time;
+  if (duration !== undefined) e.meta.duration = duration || undefined; // "" clears
   if (content !== undefined) {
     e.content = content;
     e.meta.type = (type as any) ?? typeOfEditedText(content, e.meta);
@@ -405,25 +458,10 @@ entriesRouter.put("/:id", (req, res) => {
 
   if (repeat && e.meta.type !== "task")
     return res.status(400).json({ error: REPEATS_ONLY_TASK });
+  if (duration && e.meta.type !== "event")
+    return res.status(400).json({ error: ONLY_EVENT_HAS_LENGTH });
   settleRepeatRule(e.meta, before, { repeat: repeat ?? undefined }, todayStr());
-  if (date !== undefined && date !== row.date) {
-    // Move entry to a different day's file. The target is written first, so
-    // a failure leaves the entry where it was rather than in neither file,
-    // and the refs its assignees and mentions resolve through go with it —
-    // passing `{}` dropped every entity link on a move
-    // (ORGME-MARKDOWN-ROUNDTRIP).
-    const newFilePath = journalPath(settings.dataDir, date);
-    upsertJournalEntry(newFilePath, date, e, refsUsedBy(e, journal.refs));
-
-    journal.entries.splice(idx, 1);
-    writeJournalFile(oldFilePath, journal);
-    indexJournalFile(oldFilePath);
-    indexJournalFile(newFilePath);
-  } else {
-    writeJournalFile(oldFilePath, journal);
-    indexJournalFile(oldFilePath);
-  }
-
+  saveChangedEntry(settings.dataDir, journal, e, date ?? row.date);
   store.save();
   if (e.meta.repeat) addDueTasks(todayStr());
   return res.json(entryWithEntities(req.params.id));
@@ -461,6 +499,15 @@ entriesRouter.post("/:id/purge", (req, res) => {
   const filePath = journalPath(settings.dataDir, row.date);
   const journal = readJournalFile(filePath);
   const idx = journal.entries.findIndex((e) => e.meta.id === req.params.id);
+  // First, so a damaged state of the sync keeps the event in the bin.
+  try {
+    rememberPurgedEvent(settings.dataDir, req.params.id);
+  } catch (err) {
+    // Another entry hardly ever has an event at iCloud, and the bin must work.
+    if (row.type === "event" || !(err instanceof UnreadableDataFileError))
+      throw err;
+    console.error(`[icloud] A purge was not remembered: ${err.message}`);
+  }
   // Unlike PUT/DELETE/restore this stays lenient on `idx < 0`: purge asks for
   // the row to be gone, and a row whose markdown block already vanished is
   // exactly the ghost the recycle bin needs to be able to clear. 404 here

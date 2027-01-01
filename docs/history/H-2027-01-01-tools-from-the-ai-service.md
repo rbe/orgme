@@ -36,7 +36,7 @@ The assistant of OrgMe uses the tools that the owner switched on in the AI servi
 - Decided: `POST /api/settings` ignores a field `mcpServers`, as it ignores every unknown field. If wrong: an old page that is still open seems to save a server.
 - Decided: a stored `mcpServers` stays in `settings.json`, and the start names it, because a key there can be the only copy. If wrong: the owner deletes one line by hand.
 - Decided: a model gets the input schema of a tool as the service sends it, because a conversion can drop a part of the schema of an MCP server. If wrong: a model sees a part that it does not know.
-- Temporary (until rbe/orgme-contract#79 and rbe/orgme-ai#13): `package.json` pins one commit of each pull request. The pins move to the tags after the merge.
+- `package.json` pins the tag v0.6.0 of rbe/orgme-ai. The contract stays on the commit b2aebd8 of its pull request 79, because its tag v0.20.0 already has the new names of three apps, which OrgMe takes in the change of the rename.
 - `r-review` runs the gates.
 
 ## Review
@@ -52,6 +52,6 @@ The assistant of OrgMe uses the tools that the owner switched on in the AI servi
 - plan: proven: the wait inside the answer, „Abbrechen“, „Stopp“, 10 minutes, and one dialog after the other, `aiServiceTools.test.ts`.
 - plan: proven: the empty case and the error case of the list, `aiServiceTools.test.ts` and `AssistantPanel.test.tsx`.
 - plan: proven: the old MCP servers are gone, `git grep` finds only the name in the start warning.
-- regression: none, this change fixes no fault that someone reported.
+- regression: none, this change fixes no fault.
 - Seen in a browser at 1200 and 390 pixels with the real image of rbe/orgme-ai 0.6.0 and an invented model: the dialog, Escape, „Ausführen“, and a note of Memory on the disk.
 - Not run: Web Fetch and Brave Search to the real internet, because the cloud machine reaches it only through a proxy.
