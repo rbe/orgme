@@ -2,6 +2,7 @@ import fs from "fs";
 import path from "path";
 import { getStore, initStore } from "./store.ts";
 import { rebuildIndex } from "../journal/indexer.ts";
+import { startRepeatingTasks } from "../journal/repeatingTask.ts";
 import { startWatcher } from "../journal/watcher.ts";
 import {
   isNonDefaultOrgMeDataDir,
@@ -24,6 +25,7 @@ export function bootstrapApp(): string {
   console.log(`[app] Indexing ${dataDir}…`);
   rebuildIndex(dataDir);
   console.log(`[app] Index ready.`);
+  startRepeatingTasks();
   startWatcher(dataDir);
   return dataDir;
 }

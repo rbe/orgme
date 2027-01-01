@@ -1,4 +1,5 @@
 // id: ADR-0011 ADR-0026
+// id: ADR-2027-01-01-6ey
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   act,
@@ -11,12 +12,13 @@ import { chooseLanguage } from "../../core/lib/language.ts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Today } from "./Today.tsx";
 import { todayStr } from "../../../../shared/src/journal/journalDates.ts";
+import { addDaysToKey } from "../../../../shared/src/kernel/dateKey.ts";
 import type { Entry } from "../../core/lib/api.ts";
 
 /**
- * „Heute“ reads the journal entries twice: the entries captured today
- * (`?date=`) and the entries due today (`?deadline=`). It shows open due
- * entries, today's events once, and the captured list behind a toggle.
+ * „Heute“ reads the journal entries three times: the entries captured today
+ * (`?date=`), the entries due today (`?deadline=`), and the overdue tasks
+ * (`?type=task&dueUntil=`). It shows overdue tasks, open due entries, today's events once, and the captured list behind a toggle.
  */
 
 afterEach(() => {
@@ -36,6 +38,7 @@ function entry(over: Partial<Entry>): Entry {
     complexity: null,
     deadline: null,
     follow_up: null,
+    repeat: null,
     deleted: 0,
     created_at: "",
     updated_at: "",
@@ -46,14 +49,16 @@ function entry(over: Partial<Entry>): Entry {
 }
 
 /** Answers `?date=` with `captured` and `?deadline=` with `due`. */
-function stubEntries(captured: Entry[], due: Entry[]) {
+function stubEntries(captured: Entry[], due: Entry[], overdue: Entry[] = []) {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
-      let body: unknown = {};
+      let body: unknown = url.startsWith("/api/entries") ? [] : {};
       if (url.startsWith("/api/entries?date=")) body = captured;
       else if (url.startsWith("/api/entries?deadline=")) body = due;
+      else if (url.includes(`dueUntil=${addDaysToKey(todayStr(), -1)}`))
+        body = overdue;
       return {
         ok: true,
         status: 200,
@@ -74,6 +79,26 @@ function renderToday() {
 }
 
 describe("Today", () => {
+  it("lists a task of today that is due today once", async () => {
+    const rent = entry({ id: "r", type: "task", content: "Pay rent" });
+    stubEntries([rent], [rent]);
+    renderToday();
+    expect(await screen.findByText("Pay rent")).toBeTruthy();
+    expect(screen.queryByText("Heute erfasst")).toBeNull();
+  });
+
+  it("shows an overdue task in a section of its own", async () => {
+    stubEntries(
+      [],
+      [],
+      [entry({ id: "o", type: "task", status: "open", content: "Pay rent" })],
+    );
+    renderToday();
+    expect(await screen.findByText(/Überfällig/)).toBeTruthy();
+    expect(screen.getByText("Pay rent")).toBeTruthy();
+    expect(screen.queryByText(/Nichts für heute/)).toBeNull();
+  });
+
   it("shows the empty text when nothing is captured or due", async () => {
     stubEntries([], []);
     renderToday();

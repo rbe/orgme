@@ -124,6 +124,7 @@ describe("Calendar", () => {
         content: "Elternabend",
         deadline: null,
         follow_up: null,
+        repeat: null,
       },
     ]);
     renderCalendar();

@@ -18,6 +18,7 @@ function entry(over: Partial<EntryRow> & Pick<EntryRow, "id">): EntryRow {
     complexity: null,
     deadline: null,
     follow_up: null,
+    repeat: null,
     deleted: 0,
     created_at: "2026-03-01T00:00:00Z",
     updated_at: "2026-03-01T00:00:00Z",
@@ -68,6 +69,14 @@ describe("createAssistantTools", () => {
   });
 });
 
+describe("get_entry", () => {
+  it("names the repeat rule of a task", async () => {
+    store.upsertEntry(entry({ id: "rent", repeat: "1m" }));
+    const found = JSON.parse(await run("get_entry", { id: "rent" }));
+    expect(found).toMatchObject({ id: "rent", repeat: "1m" });
+  });
+});
+
 describe("list_tasks", () => {
   beforeEach(() => {
     store.upsertEntry(
@@ -93,7 +102,15 @@ describe("list_tasks", () => {
     expect(rows.map((r: { id: string }) => r.id).sort()).toEqual(["a", "c"]);
     const a = rows.find((r: { id: string }) => r.id === "a");
     expect(Object.keys(a).sort()).toEqual(
-      ["content", "date", "deadline", "id", "priority", "status"].sort(),
+      [
+        "content",
+        "date",
+        "deadline",
+        "id",
+        "priority",
+        "repeat",
+        "status",
+      ].sort(),
     );
   });
 

@@ -6,6 +6,7 @@
  */
 
 import type { EntryType, Priority, Complexity } from "./journalTypes.ts";
+import { repeatRuleOfMarker, repeatRuleOfPhrase } from "./repeatRule.ts";
 import { isDateKey, localDateKey } from "../kernel/dateKey.ts";
 
 export interface ParsedCapture {
@@ -17,6 +18,12 @@ export interface ParsedCapture {
   follow_up?: string;
   priority?: Priority;
   complexity?: Complexity;
+  /**
+   * The repeat rule (ADR-2027-01-01-6ey). A marker such as `!monthly` makes
+   * the entry a task. With only a phrase such as "every month" the type stays
+   * "note", and the server decides it.
+   */
+  repeat?: string;
 }
 
 const DATE_RE = /\b(\d{4}-\d{2}-\d{2})\b/;
@@ -130,7 +137,47 @@ function extractDates(
   return { text: out, date };
 }
 
+/** Extract each `!monthly` or `!2w`. Any other `!word` stays for the dates. */
+function extractRepeatMarkers(text: string): {
+  text: string;
+  markers: string[];
+  rule?: string;
+} {
+  const markers: string[] = [];
+  let rule: string | undefined;
+  const out = text.replace(
+    /(^|\s)!([\p{L}\d]+)(?=$|[\s.,;:])/gu,
+    (match: string, before: string, word: string) => {
+      const found = repeatRuleOfMarker(word);
+      if (!found) return match;
+      rule = found;
+      markers.push(`!${word}`);
+      return before;
+    },
+  );
+  return { text: out, markers, rule };
+}
+
+/**
+ * An event does not repeat: a marker behind `event:` stays where it is, and
+ * one before it goes to the end, because the text must start with `event:`.
+ */
+function textOfEvent(input: string): string {
+  const at = input.search(/event:/i);
+  const { text, markers } = extractRepeatMarkers(input.slice(0, at));
+  return [text + input.slice(at), ...markers].join(" ");
+}
+
 export function parseCapture(input: string): ParsedCapture {
+  const { text, rule } = extractRepeatMarkers(input);
+  const parsed = parseMarkers(text, rule);
+  return rule && parsed.type === "event"
+    ? parseMarkers(textOfEvent(input))
+    : parsed;
+}
+
+/** Reads `input`, whose repeat marker is out of the text and is `rule`. */
+function parseMarkers(input: string, rule?: string): ParsedCapture {
   let priority: Priority | undefined;
   let complexity: Complexity | undefined;
   const mentionNames: string[] = [];
@@ -196,7 +243,10 @@ export function parseCapture(input: string): ParsedCapture {
   const isEvent = /^event:/i.test(content);
   const isTask =
     !isEvent &&
-    (/^[-*]?\s*\[\s*\]/.test(content) || /^todo:/i.test(content) || !!deadline);
+    (/^[-*]?\s*\[\s*\]/.test(content) ||
+      /^todo:/i.test(content) ||
+      !!deadline ||
+      !!rule);
 
   return {
     content,
@@ -207,6 +257,9 @@ export function parseCapture(input: string): ParsedCapture {
     follow_up,
     priority,
     complexity,
+    repeat: isEvent
+      ? undefined
+      : (rule ?? repeatRuleOfPhrase(content) ?? undefined),
   };
 }
 

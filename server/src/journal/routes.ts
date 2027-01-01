@@ -12,12 +12,15 @@ import {
 import { indexJournalFile } from "./indexer.ts";
 import { detectType } from "../ai/typeDetect.ts";
 import { isDateKey } from "../../../shared/src/kernel/dateKey.ts";
+import {
+  isRepeatRule,
+  plainRepeatRule,
+} from "../../../shared/src/journal/repeatRule.ts";
+import { isValidJournalDate, journalPath, refsUsedBy } from "./dayFile.ts";
+import { addDueTasks, settleRepeatRule } from "./repeatingTask.ts";
 import { v4 as uuidv4 } from "uuid";
-import path from "path";
 
 export const entriesRouter = Router();
-
-const JOURNAL_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
  * The index row exists but the entry is no longer in its markdown file — the
@@ -35,11 +38,6 @@ const ENTRY_GONE_FROM_FILE = "Eintrag nicht in der Journaldatei gefunden";
  */
 const ENTRY_GONE =
   "Eintrag nicht gefunden — vermutlich zwischenzeitlich gelöscht";
-
-/** True for a well-formed `YYYY-MM-DD` journal date (guards `journalPath`). */
-export function isValidJournalDate(date: unknown): date is string {
-  return typeof date === "string" && JOURNAL_DATE_RE.test(date);
-}
 
 const DATE_FIELD_LABELS = { deadline: "Frist", follow_up: "Wiedervorlage" };
 
@@ -117,25 +115,29 @@ function invalidHeadingFieldError(
   return null;
 }
 
-function journalPath(dataDir: string, date: string) {
-  if (!isValidJournalDate(date)) {
-    throw new Error(`Invalid journal date: ${date}`);
-  }
-  const year = date.slice(0, 4);
-  return path.join(dataDir, "journal", year, `${date}.md`);
+const REPEATS_ONLY_TASK =
+  "Nur eine Aufgabe kann sich wiederholen — bitte die Wiederholung entfernen oder den Typ Aufgabe wählen";
+
+/**
+ * The German 400 message for a `repeat` that is no rule as a person chooses
+ * it, or `null`. `""` is how `PUT` ends a repetition. OrgMe alone writes the
+ * suffix `@31`, so it is refused.
+ */
+function invalidRepeatError(repeat: unknown): string | null {
+  if (repeat === undefined || repeat === null || repeat === "") return null;
+  if (isRepeatRule(repeat) && plainRepeatRule(repeat) === repeat) return null;
+  return "Wiederholung muss eine Zahl von 1 bis 99 mit d, w, m oder y sein (z. B. 1m für jeden Monat)";
 }
 
-/** The refs `entry` resolves names through: its assignees and the @/# names in its text. */
-function refsUsedBy(
-  entry: ParsedJournalEntry,
-  refs: Record<string, string>,
-): Record<string, string> {
-  // Without their case, as the index links them.
-  const assignees = (entry.meta.assigneeNames ?? []).join("\n").toLowerCase();
-  const text = `${assignees}\n${entry.content.toLowerCase()}`;
-  return Object.fromEntries(
-    Object.entries(refs).filter(([name]) => text.includes(name.toLowerCase())),
-  );
+/** The type of an entry after its text changed. */
+function typeOfEditedText(
+  content: string,
+  meta: ParsedJournalEntry["meta"],
+): string {
+  const detected = detectType(content);
+  // The text of a repeating task needs no marker to stay a task.
+  const staysTask = meta.type === "task" && isRepeatRule(meta.repeat);
+  return detected === "note" && staysTask ? "task" : detected;
 }
 
 function entryWithEntities(id: string) {
@@ -151,6 +153,7 @@ entriesRouter.get("/", (req, res) => {
   const {
     date,
     deadline,
+    dueUntil,
     entityId,
     type,
     status,
@@ -164,10 +167,15 @@ entriesRouter.get("/", (req, res) => {
 
   const countError = invalidCountError({ limit, offset, finishedLimit });
   if (countError) return res.status(400).json({ error: countError });
+  if (dueUntil && !isDateKey(dueUntil))
+    return res
+      .status(400)
+      .json({ error: "dueUntil muss ein Datum im Format YYYY-MM-DD sein" });
 
   const rows = store.queryEntries({
     date: date || undefined,
     deadline: deadline || undefined,
+    dueUntil: dueUntil || undefined,
     entityId: entityId || undefined,
     type: type || undefined,
     status: status || undefined,
@@ -213,6 +221,7 @@ async function createEntry(req: Request, res: Response) {
     complexity?: string;
     deadline?: string;
     follow_up?: string;
+    repeat?: string;
     assigneeIds?: string[];
     mentionIds?: string[];
     classify?: boolean;
@@ -225,7 +234,7 @@ async function createEntry(req: Request, res: Response) {
     assigneeIds = [],
     mentionIds = [],
   } = body;
-  let { type, date = todayStr(), time, deadline } = body;
+  let { type, date = todayStr(), time, deadline, repeat } = body;
 
   if (!content)
     return res
@@ -239,8 +248,12 @@ async function createEntry(req: Request, res: Response) {
     });
   }
   const dateFieldError =
-    invalidDateFieldError(req.body) ?? invalidHeadingFieldError(req.body);
+    invalidDateFieldError(req.body) ??
+    invalidHeadingFieldError(req.body) ??
+    invalidRepeatError(repeat);
   if (dateFieldError) return res.status(400).json({ error: dateFieldError });
+  if (repeat && type !== undefined && type !== "task")
+    return res.status(400).json({ error: REPEATS_ONLY_TASK });
 
   // The capture bar sends `classify` and leaves `type` out when the text has
   // no type marker. The AI then picks the type, and for an event its day and
@@ -277,10 +290,14 @@ async function createEntry(req: Request, res: Response) {
       if (ai.type === "task" && deadline === undefined && ai.deadline) {
         deadline = ai.deadline;
       }
+      // A phrase such as "every week" in a note or an event is only text.
+      repeat = ai.type === "task" ? repeat || ai.repeat : undefined;
     }
   }
+  if (type === undefined && repeat) type = "task";
   if (type === undefined)
     type = body.classify === true ? detectType(content) : "note";
+  if (repeat) deadline ||= todayStr();
 
   const id = uuidv4();
   // Local clock, like the file name (`todayStr`): `toISOString()` gave the
@@ -312,6 +329,7 @@ async function createEntry(req: Request, res: Response) {
         assigneeNames,
         deadline,
         follow_up,
+        repeat: repeat || undefined,
         priority: priority as any,
         complexity: complexity as any,
         status: "open",
@@ -324,7 +342,9 @@ async function createEntry(req: Request, res: Response) {
   indexJournalFile(filePath);
   store.save();
 
-  return res.status(201).json({ ...entryWithEntities(id), detectedByAi });
+  const created = { ...entryWithEntities(id), detectedByAi };
+  if (repeat) addDueTasks(todayStr());
+  return res.status(201).json(created);
 }
 
 // PUT /api/entries/:id
@@ -340,6 +360,7 @@ entriesRouter.put("/:id", (req, res) => {
     complexity,
     deadline,
     follow_up,
+    repeat,
     content,
     type,
     date,
@@ -350,7 +371,9 @@ entriesRouter.put("/:id", (req, res) => {
     });
   }
   const dateFieldError =
-    invalidDateFieldError(req.body) ?? invalidHeadingFieldError(req.body);
+    invalidDateFieldError(req.body) ??
+    invalidHeadingFieldError(req.body) ??
+    invalidRepeatError(repeat);
   if (dateFieldError) return res.status(400).json({ error: dateFieldError });
   if (content !== undefined && typeof content !== "string")
     return res.status(400).json({ error: CONTENT_NOT_TEXT });
@@ -362,6 +385,7 @@ entriesRouter.put("/:id", (req, res) => {
     return res.status(404).json({ error: ENTRY_GONE_FROM_FILE });
   }
   const e = journal.entries[idx];
+  const before = { ...e.meta };
   if (status !== undefined) e.meta.status = status;
   if (priority !== undefined) e.meta.priority = priority || undefined; // "" clears
   if (complexity !== undefined) e.meta.complexity = complexity || undefined; // "" clears
@@ -369,13 +393,16 @@ entriesRouter.put("/:id", (req, res) => {
   if (follow_up !== undefined) e.meta.follow_up = follow_up || undefined; // "" clears
   if (content !== undefined) {
     e.content = content;
-    e.meta.type = (type as any) ?? detectType(content);
+    e.meta.type = (type as any) ?? typeOfEditedText(content, e.meta);
     if (e.meta.type !== "task") e.meta.status = "open";
   } else if (type !== undefined) {
     e.meta.type = type;
     if (e.meta.type !== "task") e.meta.status = "open";
   }
 
+  if (repeat && e.meta.type !== "task")
+    return res.status(400).json({ error: REPEATS_ONLY_TASK });
+  settleRepeatRule(e.meta, before, { repeat: repeat ?? undefined }, todayStr());
   if (date !== undefined && date !== row.date) {
     // Move entry to a different day's file. The target is written first, so
     // a failure leaves the entry where it was rather than in neither file,
@@ -395,6 +422,7 @@ entriesRouter.put("/:id", (req, res) => {
   }
 
   store.save();
+  if (e.meta.repeat) addDueTasks(todayStr());
   return res.json(entryWithEntities(req.params.id));
 });
 
@@ -464,5 +492,6 @@ entriesRouter.post("/:id/restore", (req, res) => {
 
   indexJournalFile(filePath);
   store.save();
+  if (journal.entries[idx].meta.repeat) addDueTasks(todayStr());
   return res.json({ ok: true });
 });

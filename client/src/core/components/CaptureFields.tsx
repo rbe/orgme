@@ -57,6 +57,7 @@ export function MarkerHint() {
       <li>{t("topic")}</li>
       <li>!{t("deadline")}</li>
       <li>~{t("followUp")}</li>
+      <li title={t("repeatHint")}>!{t("repeatMarker")}</li>
       <li>^{t("priority")}</li>
       <li>%{t("complexity")}</li>
       <li>%(cx,pr)</li>

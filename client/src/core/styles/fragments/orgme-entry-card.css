@@ -428,6 +428,26 @@
   color: var(--accent);
 }
 
+.ec-repeat select {
+  padding: 0;
+  border: none;
+  border-radius: 2px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.ec-repeat select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.ec-repeat option {
+  background: var(--bg);
+  color: var(--fg);
+}
+
 .ec-chip-add {
   display: flex;
   align-items: center;
@@ -444,6 +464,7 @@
 }
 
 .ec-root:hover .ec-chip-add,
+.ec-chip-add:focus-within,
 .ec-chip-add:focus-visible {
   opacity: 1;
 }
@@ -577,6 +598,8 @@
   .ec-btn-save,
   .ec-btn-ghost,
   .ec-chip-add,
+  .ec-repeat,
+  .ec-repeat select,
   .ec-del,
   .ec-inp-sm,
   .ec-date-inp {
@@ -588,6 +611,7 @@
   }
 
   .ec-inp-sm,
+  .ec-repeat select,
   .ec-date-inp {
     font-size: 16px;
   }

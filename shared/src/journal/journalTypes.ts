@@ -40,6 +40,8 @@ export interface Entry {
   complexity: Complexity | null;
   deadline: string | null;
   follow_up: string | null;
+  /** The repeat rule of a task, as `1m` or `1m@31` (ADR-2027-01-01-6ey). */
+  repeat: string | null;
   deleted: number;
   created_at: string;
   updated_at: string;

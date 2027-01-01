@@ -47,7 +47,7 @@ async function startJournalServer(root: string) {
 describe("journal date validation (unit)", () => {
   it("accepts YYYY-MM-DD and rejects everything else", async () => {
     vi.resetModules();
-    const { isValidJournalDate } = await import("./routes.ts");
+    const { isValidJournalDate } = await import("./dayFile.ts");
     expect(isValidJournalDate("2026-07-14")).toBe(true);
     expect(isValidJournalDate("2026-7-14")).toBe(false);
     expect(isValidJournalDate("2026-07-14T00:00:00Z")).toBe(false);

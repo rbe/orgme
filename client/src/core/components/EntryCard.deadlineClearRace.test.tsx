@@ -41,6 +41,7 @@ const ENTRY: Entry = {
   complexity: null,
   deadline: "2026-09-20",
   follow_up: null,
+  repeat: null,
   deleted: 0,
   created_at: "2026-09-10T08:00:00.000Z",
   updated_at: "2026-09-10T08:00:00.000Z",

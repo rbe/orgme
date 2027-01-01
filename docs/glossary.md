@@ -20,6 +20,7 @@ Each row is one term that the user and the agents use for one thing. `r-record` 
 | pod                 | The Podman pod `orgme-pod` that `make run` starts with OrgMe and the subsystems listed in `subsystems.json`.                    | `server/src/subsystems/podPlan.ts`       |
 | product charter     | The document that states the modules of OrgMe, its non-goals, and the gate for mobile and remote access.                        | `docs/adr/ADR-0028.md`                   |
 | proposal            | A file in `docs/proposals/` that plans work that is not built yet.                                                              | `docs/proposals/`                        |
+| repeat rule | The interval of a repeating task, as `1m` for every month or `2w` for every two weeks. | `shared/src/journal/repeatRule.ts` |
 | roadmap row         | One file of `docs/roadmap/`: a feature, a defect, or a question that is not done.                                               | `docs/roadmap/`                          |
 | sign-in link        | The address with a signed code, valid for 10 minutes, that signs a browser in to OrgMe.                                         | `server/src/access/signInLink.ts`        |
 | subsystem           | A separate application with its own repository that OrgMe forwards requests to and shows in its one UI.                         | `server/src/subsystems/subsystemList.ts` |

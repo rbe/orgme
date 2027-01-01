@@ -103,6 +103,7 @@ export function createJournalTools() {
         status: entry.status,
         priority: entry.priority,
         deadline: entry.deadline,
+        repeat: entry.repeat,
         content: entry.content,
       });
     },
@@ -135,6 +136,7 @@ export function createJournalTools() {
           status: r.status,
           priority: r.priority,
           deadline: r.deadline,
+          repeat: r.repeat,
           content: r.content.slice(0, 300),
         })),
       );
@@ -142,7 +144,7 @@ export function createJournalTools() {
     {
       name: "list_tasks",
       description:
-        "List tasks, newest first, at most 50. Without a status, every task that is not finished. Optionally only those with a deadline in a date range.",
+        "List tasks, newest first, at most 50. Without a status, every task that is not finished. Optionally only those with a deadline in a date range. `repeat` is the interval of a repeating task: 1m is every month, 2w every two weeks.",
       schema: z.object({
         status: z.enum(["open", "ongoing", "finished"]).optional(),
         deadlineFrom: dateKeySchema.optional(),

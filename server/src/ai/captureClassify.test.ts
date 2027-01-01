@@ -67,6 +67,14 @@ describe("parseCaptureClassification", () => {
       parseCaptureClassification('{"type":"task","deadline":"2026-11-30"}'),
     ).toEqual({ type: "task", deadline: "2026-11-30" });
     expect(
+      parseCaptureClassification(
+        '{"type":"task","deadline":null,"repeat":"1m"}',
+      ),
+    ).toEqual({ type: "task", repeat: "1m" });
+    expect(
+      parseCaptureClassification('{"type":"task","repeat":"often"}'),
+    ).toEqual({ type: "task" });
+    expect(
       parseCaptureClassification('{"type":"task","deadline":"Freitag"}'),
     ).toEqual({ type: "task" });
   });

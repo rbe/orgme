@@ -13,6 +13,10 @@ export const CAPTURE_SYNTAX: Readonly<
       "!+3 / !tom / !fri / !eow / !eom",
       "Kurzformen für Frist und Wiedervorlage (+n = in n Tagen). Was kein Datum ergibt, bleibt als Text stehen",
     ],
+    [
+      "!monatlich / !wöchentlich / !2w",
+      "Aufgabe wiederholen (Zahl mit d, w, m oder y). Auch „jeden Monat“ oder „alle 2 Wochen“ am Anfang oder Ende des Textes",
+    ],
     ["^high / ^medium / ^low", "Priorität setzen (Kurzform: ^h / ^m / ^l)"],
     ["%high / %medium / %low", "Komplexität setzen (Kurzform: %h / %m / %l)"],
     ["%(komplexität,priorität)", "Beides zusammen, z. B. %(low,high)"],
@@ -28,6 +32,10 @@ export const CAPTURE_SYNTAX: Readonly<
     [
       "!+3 / !tom / !fri / !eow / !eom",
       "Short forms for a deadline and a follow-up (+n = in n days). Anything that gives no date stays as text",
+    ],
+    [
+      "!monthly / !weekly / !2w",
+      "Repeat a task (a number with d, w, m, or y). Also “every month” or “every 2 weeks” at the start or the end of the text",
     ],
     ["^high / ^medium / ^low", "Set the priority (short: ^h / ^m / ^l)"],
     ["%high / %medium / %low", "Set the complexity (short: %h / %m / %l)"],

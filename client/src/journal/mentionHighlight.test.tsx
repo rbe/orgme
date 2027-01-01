@@ -101,6 +101,7 @@ describe("mention highlighting (ORGME-MENTION-HIGHLIGHT-ASCII)", () => {
       complexity: null,
       deadline: null,
       follow_up: null,
+      repeat: null,
       deleted: 0,
       created_at: "2026-11-19T08:00:00.000Z",
       updated_at: "2026-11-19T08:00:00.000Z",

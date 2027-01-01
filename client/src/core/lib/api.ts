@@ -260,6 +260,8 @@ export const api = {
     list: (params?: {
       date?: string;
       deadline?: string;
+      /** Not finished, and due on this day or before. */
+      dueUntil?: string;
       entityId?: string;
       type?: EntryType;
       status?: TaskStatus;
@@ -283,6 +285,7 @@ export const api = {
         complexity?: Complexity;
         deadline?: string;
         follow_up?: string;
+        repeat?: string;
         assigneeIds?: string[];
         mentionIds?: string[];
         /** Let the AI pick the type when `type` is left out (ADR-0007 decision 10). */
@@ -299,6 +302,8 @@ export const api = {
         complexity?: Complexity | "";
         deadline?: string;
         follow_up?: string;
+        /** `""` ends the repetition. */
+        repeat?: string;
         content?: string;
         type?: EntryType;
         date?: string;

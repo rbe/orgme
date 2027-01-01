@@ -46,6 +46,7 @@ export interface EntryRow {
   complexity: string | null;
   deadline: string | null;
   follow_up: string | null;
+  repeat: string | null;
   deleted: number; // 0 | 1
   created_at: string;
   updated_at: string;
@@ -406,6 +407,8 @@ export class Store {
   queryEntries(opts: {
     date?: string;
     deadline?: string;
+    /** Keeps the entries that are not finished and due on this day or before. */
+    dueUntil?: string;
     entityId?: string;
     type?: string;
     status?: string;
@@ -424,6 +427,12 @@ export class Store {
 
     if (opts.date) rows = rows.filter((e) => e.date === opts.date);
     if (opts.deadline) rows = rows.filter((e) => e.deadline === opts.deadline);
+    const { dueUntil } = opts;
+    if (dueUntil)
+      rows = rows.filter(
+        (e) =>
+          e.status !== "finished" && !!e.deadline && e.deadline <= dueUntil,
+      );
     if (opts.type) rows = rows.filter((e) => e.type === opts.type);
     if (opts.status !== undefined)
       rows = rows.filter((e) => e.status === opts.status);

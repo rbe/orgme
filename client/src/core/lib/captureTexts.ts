@@ -11,6 +11,11 @@ const DE = {
   low: "Niedrig",
   deadline: "Frist",
   followUp: "Wiedervorlage",
+  repeat: "Wiederholung",
+  repeatMarker: "monatlich",
+  repeatHint:
+    "Die Aufgabe kommt jeden Monat wieder. Auch: !täglich, !wöchentlich, !jährlich, !2w",
+  savedRepeat: "Aufgabe gespeichert, {repeat}, Frist {date}",
   suggestions: "Vorschläge",
   create: "„{name}“ erstellen",
   moreOptions: "Weitere Optionen anzeigen",
@@ -56,6 +61,11 @@ export const CAPTURE_TEXTS: Texts<keyof typeof DE> = {
     low: "Low",
     deadline: "Deadline",
     followUp: "Follow-up",
+    repeat: "Repetition",
+    repeatMarker: "monthly",
+    repeatHint:
+      "The task comes back every month. Also: !daily, !weekly, !yearly, !2w",
+    savedRepeat: "Saved a task, {repeat}, deadline {date}",
     suggestions: "Suggestions",
     create: "Create “{name}”",
     moreOptions: "Show more options",

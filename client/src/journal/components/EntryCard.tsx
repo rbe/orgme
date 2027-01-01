@@ -31,6 +31,7 @@ import {
 } from "lucide-react";
 import { NoteAgentChat } from "../../ai/components/NoteAgentChat.tsx";
 import { NoteEditor, type NoteEditorHandle } from "./NoteEditor/index.tsx";
+import { RepeatSelect } from "./RepeatSelect.tsx";
 import { MarkdownDisplay } from "./NoteEditor/MarkdownDisplay.tsx";
 import { useLanguage, useTexts } from "../../core/lib/language.ts";
 import { ENTRY_CARD_TEXTS } from "../lib/entryCardTexts.ts";
@@ -162,7 +163,11 @@ export function EntryCard({
     },
   });
 
-  const previewType = useMemo(() => detectType(editContent), [editContent]);
+  const previewType = useMemo(() => {
+    const detected = detectType(editContent);
+    // The server keeps a repeating task a task without a marker in its text.
+    return detected === "note" && entry.repeat ? "task" : detected;
+  }, [editContent, entry.repeat]);
   const typeWillChange = editing && previewType !== entry.type;
   const isFinished = entry.status === "finished";
   const isOverdue =
@@ -447,6 +452,14 @@ export function EntryCard({
                 <Clock size={11} aria-hidden="true" />
                 <span>+{t("deadline")}</span>
               </button>
+            )}
+
+            {entry.type === "task" && (!isFinished || entry.repeat) && (
+              <RepeatSelect
+                label={t("repeat")}
+                rule={entry.repeat}
+                onChange={(repeat) => updateMutation.mutate({ repeat })}
+              />
             )}
 
             {editingField === "follow_up" ? (

@@ -64,6 +64,7 @@ function makeEntry(id: string, content: string): EntryRow {
     complexity: null,
     deadline: null,
     follow_up: null,
+    repeat: null,
     deleted: 0,
     created_at: now,
     updated_at: now,
