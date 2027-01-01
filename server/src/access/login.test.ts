@@ -115,7 +115,15 @@ describe("the sign-in at the login service", () => {
   });
 
   it("goes back only to a page of OrgMe", async () => {
-    for (const to of ["https://example.org", "//example.org", "/\\example.org"])
+    for (const to of [
+      "https://example.org",
+      "//example.org",
+      "/\\example.org",
+      "/.//example.org",
+      "/.//127.0.0.1//example.org",
+      "/%2e//example.org",
+      `/${"a".repeat(1000)}`,
+    ])
       expect((await signIn(to)).back.headers.location).toBe("/");
     expect((await signIn("/login?to=/login")).back.headers.location).toBe("/");
   });
@@ -153,6 +161,20 @@ describe("the sign-in at the login service", () => {
     expect(await Promise.all(pages)).toEqual(["/today", "/notes"]);
   });
 
+  it("keeps only the five newest sign-ins that are not finished", async () => {
+    const open = [1, 2, 3, 4, 5, 6].map(
+      (n) => `__Host-orgme-login-step-${n}=x`,
+    );
+    const answer = await get("/login", { cookie: open.join("; ") });
+    const cleared = (answer.headers["set-cookie"] ?? [])
+      .filter((line) => line.includes("-step-") && line.includes("1970"))
+      .map((line) => line.split("=")[0]);
+    expect(cleared).toEqual([
+      "__Host-orgme-login-step-1",
+      "__Host-orgme-login-step-2",
+    ]);
+  });
+
   it("has no sign-in link of OrgMe", async () => {
     expect((await get("/api/session", {}, "POST")).status).toBe(404);
   });
@@ -167,6 +189,19 @@ describe("a request to OrgMe", () => {
       authorization: `Bearer ${readAccessToken(dataRoot, "token")}`,
     };
     expect((await get("/api/settings", script)).status).toBe(200);
+  });
+
+  it("opens /mcp only with the token file for MCP", async () => {
+    const { signedIn } = await signIn();
+    expect((await get("/mcp", signedIn)).status).toBe(401);
+    const authorization = `Bearer ${readAccessToken(dataRoot, "mcp-token")}`;
+    expect((await get("/mcp", { authorization })).status).toBe(404);
+  });
+
+  it("keeps the sign-in when the token file for scripts is deleted", async () => {
+    const { signedIn } = await signIn();
+    fs.rmSync(path.join(dataRoot, "orgme", "token"));
+    expect((await get("/api/settings", signedIn)).status).toBe(200);
   });
 
   it("is refused at most a minute after the sign-out, and asks once a minute", async () => {
@@ -186,7 +221,9 @@ describe("a request to OrgMe", () => {
     const answer = await get("/api/settings", signedIn);
     expect(answer.status).toBe(503);
     expect(answer.text).toContain("Der Anmeldedienst antwortet nicht.");
+    vi.mocked(console.error).mockClear();
     expect((await get("/login")).status).toBe(503);
+    expect(console.error).toHaveBeenCalledOnce();
     expect(vi.mocked(console.error).mock.calls.join()).not.toContain(
       "the-token",
     );

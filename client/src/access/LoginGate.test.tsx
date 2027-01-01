@@ -53,6 +53,16 @@ describe("OrgMe with a login service", () => {
     expect(loginAddress()).toBe("/login?to=%2Fnotes%3Fq%3Da%26b%3Dc");
   });
 
+  it("goes to the sign-in at once when OrgMe is not open yet", async () => {
+    const replace = vi.fn();
+    vi.stubGlobal("location", { pathname: "/", search: "", hash: "", replace });
+    setState(false);
+    openPage();
+    await vi.waitFor(() =>
+      expect(replace).toHaveBeenCalledWith("/login?to=%2F"),
+    );
+  });
+
   it("links to the page of the service for the sign-out", async () => {
     setState(true);
     openPage();

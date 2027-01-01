@@ -1,6 +1,6 @@
 /**
  * `/login` and `/login/callback`: how a browser signs in at the login service
- * (rule 20 of rbe/orgme-contract, ADR-0004 decision 12).
+ * (rule 20 of rbe/orgme-contract, ADR-0004 decision 13).
  */
 
 import { createHash, randomBytes } from "node:crypto";
@@ -8,7 +8,7 @@ import { Router } from "express";
 import type { Request, RequestHandler, Response } from "express";
 import { LOGIN_PATHS, LOGIN_SERVICE } from "@rbe/orgme-contract";
 import { sameSecret } from "./accessTokens.ts";
-import { clearCookie, cookieValue, setCookie } from "./cookies.ts";
+import { clearCookie, cookieNames, cookieValue, setCookie } from "./cookies.ts";
 import {
   CLIENT_NAME,
   LoginServiceError,
@@ -18,8 +18,14 @@ import {
 export const LOGIN_COOKIE = "__Host-orgme-login-token";
 
 /** Each sign-in has a cookie of its own, because two tabs can sign in at the same time. */
+const STEP_COOKIE = "__Host-orgme-login-step-";
+
 const stepCookie = (state: string) =>
-  `__Host-orgme-login-step-${createHash("sha256").update(state).digest("hex").slice(0, 8)}`;
+  `${STEP_COOKIE}${createHash("sha256").update(state).digest("hex").slice(0, 8)}`;
+
+/** A foreign page can open `/login` again and again, and a browser with too many cookies is refused. */
+const MAX_OPEN_STEPS = 5;
+const MAX_PAGE_LENGTH = 1000;
 
 const STEP_LIFETIME_MS = 60 * 60 * 1000;
 const TOKEN_LIFETIME_MS = 90 * 24 * 60 * 60 * 1000;
@@ -56,14 +62,22 @@ function sendFailure(
     );
 }
 
-/** A page of OrgMe itself. `URL` reads `//host` and `/\host` as a browser does. */
+/**
+ * A page of OrgMe itself. `URL` reads `//host` and `/\host` as a browser does,
+ * and it makes `//host` of `/.//host`, so the result is checked too.
+ */
 function ownPage(to: unknown): string {
   const base = "https://127.0.0.1";
   if (typeof to !== "string" || !to.startsWith("/") || !URL.canParse(to, base))
     return "/";
   const { origin, pathname, search } = new URL(to, base);
-  const isLogin = pathname.startsWith(LOGIN_PATHS.start);
-  return origin === base && !isLogin ? pathname + search : "/";
+  const page = pathname + search;
+  const isOther =
+    origin !== base ||
+    page.startsWith("//") ||
+    page.startsWith(LOGIN_PATHS.start) ||
+    page.length > MAX_PAGE_LENGTH;
+  return isOther ? "/" : page;
 }
 
 const portOf = (req: Request) =>
@@ -96,6 +110,13 @@ function readStep(req: Request, given: string): Step | null {
   } catch {
     return null; // No cookie, or not one of this route: the caller starts again.
   }
+}
+
+/** Forgets the oldest sign-ins that this browser did not finish. It sends the oldest cookie first. */
+function forgetOldSteps(req: Request, res: Response): void {
+  const open = cookieNames(req).filter((name) => name.startsWith(STEP_COOKIE));
+  const old = open.slice(0, Math.max(0, open.length - MAX_OPEN_STEPS + 1));
+  for (const name of old) clearCookie(res, name);
 }
 
 /** Express 4 does not see a handler that fails later. */
@@ -131,6 +152,7 @@ export function createLoginRouter(service: LoginService): Router {
       ) as [string, string];
       const step: Step = { state, verifier, page };
       const value = Buffer.from(JSON.stringify(step)).toString("base64url");
+      forgetOldSteps(req, res);
       setCookie(res, stepCookie(state), value, STEP_LIFETIME_MS);
       res.redirect(303, authorizationAddress(req, step));
     }),

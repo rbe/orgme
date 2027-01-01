@@ -37,4 +37,22 @@ OrgMe lets the login service `rbe/orgme-login` sign the browser in, when its ima
 
 ## Review
 
-Not invoked yet.
+- security: `r-reviewer` read the code. Fixed: an open redirect through `/.//host` after the sign-in, and a foreign page that could fill the browser with cookies until OrgMe refused it. No way past the guard was found.
+- privacy: no personal data. No token and no code in the log.
+- ux-ui-design: German and English, a link and a button with names, the focus rule of the covered page stays.
+- api-design: the optional field `login`, two open routes, and the answers `404` and `503` are in the skill `orgme-api`.
+- observability: each failure of the login service writes one line. Three places were silent, fixed.
+- performance: one question a minute for each token, proven by a test.
+
+Other findings of `r-reviewer`, all fixed: `make images` joined two names into `orgme-aibookmarks`. On another `RUN_HOST_PORT` than 8444 no sign-in was possible, so OrgMe uses its own link there. Decision 13 did not name the open routes that differ from rule 20.
+
+The contract package is pinned to a commit until its tag v0.21.0 exists.
+
+Tested with the two images in a real browser: sign-in, a second tab, sign-out, and OrgMe is closed a minute later. Not tested on a Mac.
+
+Gates: `make gates` passed after the last edit.
+
+- plan: proven: the service signs the browser in, goes back to the page, and ends the sign-in, `server/src/access/login.test.ts`.
+- plan: proven: the page goes to the service, keeps an open text, and links to the sign-out, `client/src/access/LoginGate.test.tsx`.
+- plan: not proven: the recipe of `make run` and `make sign-in` has no test. It ran by hand with the image and without it.
+- regression: none, this change fixes no fault.

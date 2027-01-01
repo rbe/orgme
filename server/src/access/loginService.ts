@@ -139,8 +139,9 @@ export function loginService(folder: string): LoginService {
       try {
         return (await ask(folder, "/health")).ok;
       } catch (err) {
-        if (err instanceof LoginServiceError) return false;
-        throw err;
+        if (!(err instanceof LoginServiceError)) throw err;
+        console.error(`[access] ${err.message}`);
+        return false;
       }
     },
     tokenOfCode: async ({ code, verifier, callback }) => {

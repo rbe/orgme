@@ -36,7 +36,7 @@ Shell: `/api/subsystems`, mounted before `express.json()` (see below, ADR-0025 d
 
 Invoices: `/api/invoices`, mounted before `express.json()` for the raw template upload (see below, ADR-2026-12-19-pr2).
 
-Sign-in: `/api/session`, mounted by `protectOrgMe` before every other router ([ADR-0004](../../../docs/adr/ADR-0004.md) decision 12).
+Sign-in: `/api/session`, mounted by `protectOrgMe` before every other router ([ADR-0004](../../../docs/adr/ADR-0004.md) decisions 12 and 13). With a login service also `/login`.
 
 Additionally **`GET /api/recycle`** (not an `app.use` mount) returns deleted entries/entities for the recycle bin UI.
 
@@ -53,8 +53,11 @@ Additionally **`GET /api/recycle`** (not an `app.use` mount) returns deleted ent
 
 Every other route of `/api` answers `401` `{ error }` without the cookie of the browser or `Authorization: Bearer <orgme/token>`.
 
-- `GET /api/session` → `SessionState`: `{ signedIn }`. `200`, signed in or not. `500` when the token file cannot be read.
-- `POST /api/session` — body `{ code }`, the code of a sign-in link. `201` → `{ signedIn: true }` and the cookie. `400` without a code, `401` for an expired or changed code.
+- `GET /api/session` → `SessionState`: `{ signedIn, login? }`. `login` is `{ address, answers }`, only with a login service. `200`, signed in or not. `500` when the token file cannot be read.
+- `POST /api/session` — body `{ code }`, the code of a sign-in link. `201` → `{ signedIn: true }` and the cookie. `400` without a code, `401` for an expired or changed code. `404` with a login service.
+- `GET /login?to=<page>` (only with a login service) → `303` to the service. `503` with an HTML page when it does not answer.
+- `GET /login/callback?code=&state=` → `303` to the page, and the cookie. `400` or `503` with an HTML page.
+- With a login service, `/api` answers a browser `503` `{ error }` while the service does not answer.
 
 ---
 

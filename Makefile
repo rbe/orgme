@@ -237,13 +237,15 @@ PRINT_SIGN_IN_LINK = podman run --rm --quiet --entrypoint node -e $(DATA_ENV)=/a
 # all of them, so it is not in the pod, and make stop leaves it running. make run
 # starts it when it does not run, or when its image is newer. It prints its
 # sign-in link, and OrgMe mounts only its own client folder, read only. Without
-# the image, OrgMe signs the browser in with its own link. LOGIN_PREPARE sets the
+# the image, OrgMe signs the browser in with its own link, and also on another
+# RUN_HOST_PORT, because the service knows only this address. LOGIN_PREPARE sets the
 # shell variable login_client, which LOGIN_ARGS reads in the same recipe.
+LOGIN_HOST_PORT = 8444
 LOGIN_IMAGE ?= $(SUBSYSTEM_IMAGE_PREFIX)orgme-login:$(SUBSYSTEM_IMAGE_TAG)
 LOGIN_STATE_DIR ?= $${XDG_STATE_HOME:-$$HOME/.local/state}/orgme-login
 LOGIN_RUNS = [ "$$(podman container inspect -f '{{.State.Status}} {{.Image}}' orgme-login 2>/dev/null)" = "running $$(podman image inspect -f '{{.Id}}' "$(LOGIN_IMAGE)")" ]
 LOGIN_START = podman run -d --quiet --replace --name orgme-login -p 127.0.0.1:8453:8443 -v "$(LOGIN_STATE_DIR):/state:z" "$(LOGIN_IMAGE)" >/dev/null
-LOGIN_PREPARE = login_client=; if podman image exists "$(LOGIN_IMAGE)"; then \
+LOGIN_PREPARE = login_client=; if [ "$(HOST_PORT)" = $(LOGIN_HOST_PORT) ] && podman image exists "$(LOGIN_IMAGE)"; then \
 	  mkdir -p "$(LOGIN_STATE_DIR)/clients/orgme" && chmod 700 "$(LOGIN_STATE_DIR)" || exit 1; \
 	  $(LOGIN_RUNS) || $(LOGIN_START) || exit 1; \
 	  podman run --rm --quiet -v "$(LOGIN_STATE_DIR):/state:z" "$(LOGIN_IMAGE)" sign-in --to orgme || exit 1; \
@@ -355,12 +357,12 @@ demo-data: ensure-deps ## Write invented data for OrgMe and its subsystems to DE
 	done
 	@echo "demo-data: $(DEMO_PATH). Start it with make run DEMO=1. The files to import are in to-import/."
 
-# make images builds the images that make run starts: the AI service, the
-# subsystems, and OrgMe last (ADR-0025 decision 8). Each name is a checkout, a
+# make images builds the images that make run starts: the login service, the AI
+# service, the subsystems, and OrgMe last (ADR-0025 decision 8). Each name is a checkout, a
 # folder beside this one. ONLY replaces the list. PULL=1 pulls the default branch
 # of each checkout first. The recipe names MAKE_COMMAND, because make -n runs a
 # line that names MAKE.
-IMAGE_CHECKOUTS ?= orgme-login orgme-ai$(DEMO_SUBSYSTEMS) $(notdir $(CURDIR))
+IMAGE_CHECKOUTS ?= orgme-login orgme-ai $(DEMO_SUBSYSTEMS) $(notdir $(CURDIR))
 ONLY ?=
 PULL ?=
 images: ## Build the images of the login service, the AI service, the subsystems, and OrgMe. ONLY="NAME NAME" builds some, PULL=1 pulls first

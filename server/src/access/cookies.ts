@@ -10,9 +10,14 @@ const ATTRIBUTES = {
   path: "/",
 } as const;
 
+const pairsOf = (req: Request) =>
+  (req.headers.cookie ?? "").split(";").map((pair) => pair.trim());
+
+export const cookieNames = (req: Request): string[] =>
+  pairsOf(req).map((pair) => pair.split("=")[0] ?? "");
+
 export function cookieValue(req: Request, name: string): string {
-  const pairs = (req.headers.cookie ?? "").split(";").map((p) => p.trim());
-  const pair = pairs.find((p) => p.startsWith(`${name}=`));
+  const pair = pairsOf(req).find((p) => p.startsWith(`${name}=`));
   return pair === undefined ? "" : pair.slice(name.length + 1);
 }
 

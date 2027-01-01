@@ -62,6 +62,7 @@ export function createLoginSessionRouter(service: LoginService): Router {
       return { signedIn, login: { address, answers } };
     } catch (err) {
       if (!(err instanceof LoginServiceError)) throw err;
+      console.error(`[access] ${err.message}`);
       return { signedIn: false, login: { address, answers: false } };
     }
   }
