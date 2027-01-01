@@ -35,4 +35,19 @@ The page of a person in OrgMe shows the persons of the subsystems that link to i
 
 ## Review
 
-Not invoked yet.
+- gates: all six ran with `TOOLS=host` and passed. CI runs them in Podman.
+- security: the id has 1 to 200 characters and is encoded, an address stays below the mount place, and the token stays on the server.
+- privacy: only the id, the name, and the page of a person go to a page of a local subsystem, and no log line names a person.
+- ux-ui-design: seen in the browser at 1200 and 390 pixels. The hint of an equal name belongs to the choice, and the button of a link names the buyer.
+- api-design: the route has the shape of the search route, and 400 without an id.
+- observability: a failure shows once, at its place on the page.
+- performance: the subsystems are asked at the same time, with the limit of 5 seconds.
+- method, name, and pattern: the search, the timeline, and the persons share `subsystemAsk.ts`, and the reader found no change of the first two.
+- finding, fixed: a failure also showed in the shell, because the queries did not say that the page shows it ([ADR-0001](../adr/ADR-0001.md) decisions 6 and 7).
+- finding, fixed: with two persons of one name the page offered the first one. It offers nobody now.
+- finding, fixed: no test proved that the page Rechnungen shows the buyers, and a test file did not name [ADR-0025](../adr/ADR-0025.md).
+- plan: proven: the page of a person shows the linked persons, `Entities.test.tsx`.
+- plan: proven: the OrgMe server asks only subsystems with the flag, `subsystemPersons.test.ts`.
+- plan: proven: the owner links a buyer with one click, changes the link, and removes it, `BuyerPersons.test.tsx` and `Invoices.test.tsx`.
+- plan: proven: the UI packages get the id, the name, and the page of each person, `persons.test.ts`.
+- regression: none, this change fixes no fault.
