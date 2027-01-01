@@ -10,12 +10,13 @@ export interface DueEntries {
   followUps: Entry[];
 }
 
+/** The entries that are not among the others. */
 const without = (entries: Entry[], others: Entry[]) => {
   const ids = new Set(others.map((e) => e.id));
   return entries.filter((e) => !ids.has(e.id));
 };
 
-async function readDueEntries(today: string): Promise<DueEntries> {
+export async function readDueEntries(today: string): Promise<DueEntries> {
   const [overdue, due, followUps] = await Promise.all([
     api.entries.list({ type: "task", dueUntil: addDaysToKey(today, -1) }),
     api.entries.list({ deadline: today }),
@@ -29,7 +30,7 @@ async function readDueEntries(today: string): Promise<DueEntries> {
   };
 }
 
-/** The one read behind the page Heute and the message of the day. */
+/** The read of the page Heute. */
 export const dueEntriesQuery = (today: string) => ({
   queryKey: ["entries", "due", today],
   queryFn: () => readDueEntries(today),

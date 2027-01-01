@@ -1,11 +1,10 @@
 import { useEffect } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { useTexts, type Translate } from "../../core/lib/language.ts";
 import type { Entry } from "../../core/lib/api.ts";
 import { stripMarkdown } from "../../journal/lib/plainText.ts";
 import { todayStr } from "../../../../shared/src/journal/journalDates.ts";
-import { dueEntriesQuery } from "./dueToday.ts";
+import { readDueEntries } from "./dueToday.ts";
 import {
   rememberReminded,
   useRemindersOn,
@@ -48,29 +47,40 @@ function showMessage(entries: Entry[], t: Translator, onClick: () => void) {
 export function useDailyReminder() {
   const on = useRemindersOn();
   const t = useTexts(REMINDER_TEXTS);
-  const qc = useQueryClient();
   const navigate = useNavigate();
 
   useEffect(() => {
     if (!on) return;
+    let hasFailed = false;
 
     async function look() {
       const today = todayStr();
       if (new Date().getHours() < FIRST_HOUR || wasReminded(today)) return;
-      const due = await qc.fetchQuery(dueEntriesQuery(today));
+      const due = await readDueEntries(today);
       // Another look can have shown the message while this one read.
-      if (wasReminded(today) || !rememberReminded(today)) return;
+      if (wasReminded(today)) return;
+      if (!rememberReminded(today)) throw new DOMException("", "StorageError");
       const entries = [...due.overdue, ...due.dueToday, ...due.followUps];
       if (entries.length > 0) showMessage(entries, t, () => navigate("/today"));
     }
 
-    const lookAndReport = () =>
-      void look().catch((err: unknown) =>
-        console.warn("[reminder] the next look tries again", err),
-      );
+    /** One warning for a row of failures. It holds no text of an entry. */
+    function warn(err: unknown) {
+      if (!hasFailed)
+        console.warn(
+          "[reminder] the look at what is due failed:",
+          err instanceof Error ? err.name : "unknown",
+        );
+      hasFailed = true;
+    }
 
-    lookAndReport();
-    const timer = setInterval(lookAndReport, LOOK_MS);
+    const lookAndWarn = () =>
+      void look().then(() => {
+        hasFailed = false;
+      }, warn);
+
+    lookAndWarn();
+    const timer = setInterval(lookAndWarn, LOOK_MS);
     return () => clearInterval(timer);
-  }, [on, t, qc, navigate]);
+  }, [on, t, navigate]);
 }

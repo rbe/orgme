@@ -7,7 +7,6 @@ import {
   render,
   screen,
 } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { ReminderSettings } from "../../settings/components/ReminderSettings.tsx";
 import { useDailyReminder } from "./useDailyReminder.ts";
@@ -56,13 +55,10 @@ function Page() {
 }
 
 function openOrgMe() {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
-    <QueryClientProvider client={qc}>
-      <MemoryRouter initialEntries={["/notes"]}>
-        <Page />
-      </MemoryRouter>
-    </QueryClientProvider>,
+    <MemoryRouter initialEntries={["/notes"]}>
+      <Page />
+    </MemoryRouter>,
   );
 }
 
@@ -147,8 +143,37 @@ describe("the message of the day", () => {
     due = [];
     openOrgMe();
     await turnOn();
+    due = ["Added later"];
     await pass(120_000);
     expect(FakeNotification.shown).toEqual([]);
+  });
+
+  it("comes again on the same day when the owner turns it off and on", async () => {
+    openOrgMe();
+    await turnOn();
+    fireEvent.click(screen.getByRole("switch", { name: SWITCH }));
+    await turnOn();
+    expect(FakeNotification.shown).toHaveLength(2);
+  });
+
+  it("says that the browser keeps nothing, and stays off", async () => {
+    const write = vi.spyOn(Storage.prototype, "setItem");
+    write.mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError");
+    });
+    openOrgMe();
+    await turnOn();
+    write.mockRestore();
+    expect(isOn()).toBe("false");
+    expect(screen.getByText(/speichert nichts für OrgMe/)).toBeTruthy();
+  });
+
+  it("says that a browser without messages cannot show one", async () => {
+    vi.stubGlobal("Notification", undefined);
+    Reflect.deleteProperty(window, "Notification");
+    openOrgMe();
+    await turnOn();
+    expect(screen.getByText(/kann keine Meldungen zeigen/)).toBeTruthy();
   });
 
   it("comes at a later look when the server did not answer", async () => {
@@ -157,7 +182,10 @@ describe("the message of the day", () => {
     openOrgMe();
     await turnOn();
     expect(FakeNotification.shown).toEqual([]);
-    expect(warn).toHaveBeenCalled();
+    await pass(120_000);
+    expect(warn.mock.calls).toEqual([
+      ["[reminder] the look at what is due failed:", "Error"],
+    ]);
     failing = false;
     await pass(60_000);
     expect(FakeNotification.shown).toHaveLength(1);

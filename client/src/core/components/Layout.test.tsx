@@ -1,4 +1,4 @@
-// id: ADR-0026
+// id: ADR-0026 ADR-2027-01-01-z9a
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   act,
@@ -6,6 +6,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -36,11 +37,15 @@ const ANSWERS: Record<string, unknown> = {
 };
 
 /** A browser whose media queries match when `matches` says so. */
-function openShell(matches: (query: string) => boolean = () => false) {
+function openShell(
+  matches: (query: string) => boolean = () => false,
+  entryAnswers: Record<string, unknown> = {},
+) {
+  const answers = { ...ANSWERS, ...entryAnswers };
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL) =>
-      Response.json(ANSWERS[String(input)] ?? {}),
+      Response.json(answers[String(input)] ?? {}),
     ),
   );
   vi.stubGlobal("matchMedia", (query: string) => ({
@@ -67,6 +72,29 @@ afterEach(() => {
 });
 
 describe("the shell", () => {
+  it("shows the message of the day on each page, when the owner turned it on", async () => {
+    const shown = vi.fn();
+    vi.stubGlobal(
+      "Notification",
+      class {
+        static permission = "granted";
+        constructor(title: string) {
+          shown(title);
+        }
+      },
+    );
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2027, 0, 5, 9, 0) });
+    localStorage.setItem("orgme.reminders", "on");
+    const task = { id: "t", content: "Pay rent", status: "open" };
+    openShell(undefined, {
+      "/api/entries?type=task&dueUntil=2027-01-04": [],
+      "/api/entries?deadline=2027-01-05": [task],
+      "/api/entries?followUpUntil=2027-01-05": [task],
+    });
+    await waitFor(() => expect(shown.mock.calls).toEqual([["Heute offen: 1"]]));
+    vi.useRealTimers();
+  });
+
   it("changes the sidebar, the header, and the capture bar with one switch", async () => {
     openShell();
     expect(await screen.findByText("Nicht gestartet")).toBeTruthy();

@@ -4,6 +4,7 @@ import { useTexts } from "../../core/lib/language.ts";
 import {
   turnRemindersOff,
   turnRemindersOn,
+  type ReminderProblem,
   useRemindersOn,
 } from "../../calendar/lib/reminderChoice.ts";
 import { REMINDER_TEXTS } from "../../calendar/lib/reminderTexts.ts";
@@ -13,11 +14,11 @@ import { SettingSwitch } from "./SettingSwitch.tsx";
 export function ReminderSettings() {
   const t = useTexts(REMINDER_TEXTS);
   const on = useRemindersOn();
-  const [refused, setRefused] = useState(false);
+  const [problem, setProblem] = useState<ReminderProblem | null>(null);
 
   async function change(next: boolean) {
-    setRefused(false);
-    if (next) setRefused(!(await turnRemindersOn()));
+    setProblem(null);
+    if (next) setProblem(await turnRemindersOn());
     else turnRemindersOff();
   }
 
@@ -31,7 +32,7 @@ export function ReminderSettings() {
         {t("dailyHint")}
       </SettingSwitch>
       <p className="settings-hint" role="status">
-        {refused && t("refused")}
+        {problem && t(problem)}
       </p>
     </Card>
   );

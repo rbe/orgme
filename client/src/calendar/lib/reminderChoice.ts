@@ -40,14 +40,17 @@ function setChoice(choice: "on" | "off"): void {
   for (const listener of listeners) listener();
 }
 
-/** Asks the browser for its permission. False when it refuses, or keeps no choice. */
-export async function turnRemindersOn(): Promise<boolean> {
-  if (!("Notification" in window)) return false;
-  if ((await Notification.requestPermission()) !== "granted") return false;
-  // The owner then sees at once that it works.
+/** Why the browser shows no message. */
+export type ReminderProblem = "refused" | "unsupported" | "notKept";
+
+/** Asks the browser for its permission. Answers what is in the way, or null. */
+export async function turnRemindersOn(): Promise<ReminderProblem | null> {
+  if (!("Notification" in window)) return "unsupported";
+  if ((await Notification.requestPermission()) !== "granted") return "refused";
+  // The message of the day may come again, so the owner sees that it works.
   keep(LAST_DAY_KEY, "");
   setChoice("on");
-  return isOn();
+  return isOn() ? null : "notKept";
 }
 
 export const turnRemindersOff = () => setChoice("off");

@@ -1,4 +1,4 @@
-// id: ADR-0007
+// id: ADR-0007 ADR-2027-01-01-z9a
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   cleanup,
@@ -93,6 +93,14 @@ describe("Einstellungen without a save button", () => {
     expect(saved).toEqual([{ aiCaptureClassify: true }, { aiThinking: true }]);
     expect(classify.getAttribute("aria-checked")).toBe("true");
     expect(screen.queryByText("Einstellungen speichern")).toBeNull();
+  });
+
+  it("has the switch of the daily message, which is off", async () => {
+    await openSettings();
+    const daily = screen.getByRole("switch", {
+      name: "Tägliche Meldung des Browsers",
+    });
+    expect(daily.getAttribute("aria-checked")).toBe("false");
   });
 
   it("stores the name when the owner leaves the field", async () => {
