@@ -8,15 +8,40 @@ set -eu
 
 scripts=$(cd "$(dirname "$0")" && pwd -P)
 
-# The containers of OrgMe, of the three subsystems, and of each AI service.
-if [ -n "$MOVE_NODE_IMAGE" ]; then
-  running=$(podman ps --format '{{.Names}}')
-  used=$(printf '%s\n' "$running" | grep -E '^(orgme|dashboard|bookmarks|ernaehrung|foodie|odisee26|odisee)(-|$)|-ai(-|$)' || true)
-  if [ -n "$used" ]; then
-    printf 'move-names: these containers run and use the data. Stop them first with make stop:\n%s\n' "$used" >&2
-    exit 1
-  fi
-fi
+# The folders, one on each line, that no running container may have as a mount.
+guarded=
+
+# guard KIND FOLDER
+guard() {
+  case "$1" in
+  # The folder of the launchers also holds the data of other programs.
+  launcher)
+    for name in dashboard bookmarks ernaehrung foodie odisee26 odisee; do
+      guarded="$guarded$2/$name
+"
+    done
+    ;;
+  *) guarded="$guarded$2
+" ;;
+  esac
+}
+
+# Prints the name of each running container that has a guarded folder, a folder
+# in it, or a folder above it as a mount.
+containers_with_data() {
+  ids=$(podman ps --quiet)
+  [ -n "$ids" ] || return 0
+  printf '%s\n' "$ids" |
+    xargs podman container inspect --format '{{.Name}}{{range .Mounts}}|{{.Source}}{{end}}' |
+    GUARDED="$guarded" awk -F '|' '
+      function overlap(a, b) { return index(a "/", b "/") == 1 || index(b "/", a "/") == 1 }
+      BEGIN { count = split(ENVIRON["GUARDED"], folder, "\n") }
+      {
+        for (i = 2; i <= NF; i++)
+          for (k = 1; k <= count; k++)
+            if ($i != "" && folder[k] != "" && overlap($i, folder[k])) { print $1; next }
+      }'
+}
 
 count=$#
 found='
@@ -30,7 +55,9 @@ while [ "$count" -gt 0 ]; do
     printf 'left out, no such folder: %s\n' "$folder"
     continue
   fi
+  guard "$kind" "$folder"
   folder=$(cd "$folder" && pwd -P)
+  guard "$kind" "$folder"
   # make run and the launcher of OrgMe can have the same data root.
   case "$found" in
   *"
@@ -44,6 +71,13 @@ done
 if [ "$#" -eq 0 ]; then
   echo "move-names: nothing to do. There is no data."
   exit 0
+fi
+if [ -n "$MOVE_NODE_IMAGE" ]; then
+  used=$(containers_with_data)
+  if [ -n "$used" ]; then
+    printf 'move-names: these containers run and use the data. Stop each one, with make stop in its checkout or with podman stop NAME:\n%s\n' "$used" >&2
+    exit 1
+  fi
 fi
 [ "${MOVE_APPLY:-}" != 1 ] || set -- --apply "$@"
 

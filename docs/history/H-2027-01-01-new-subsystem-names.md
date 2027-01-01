@@ -29,6 +29,8 @@ The names changed with one search and replace, and each place was read after it.
 
 - Decided: the command keeps the old text of each changed file as `<file>.before-names`. If wrong: the owner deletes three small files.
 - Decided: the documents use the new names also where they tell about an earlier time. If wrong: a reader looks for the old name in the history of Git.
+- Decided: a link with an old name in the text of a note or a chat stays as it is, and the README says so. If wrong: the owner changes the link by hand.
+- Decided: with `TOOLS=host`, the command does not look for running containers, because there is no Podman. If wrong: a program that runs writes the old names again.
 
 ## Review
 

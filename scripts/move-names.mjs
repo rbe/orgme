@@ -25,6 +25,9 @@ const NEW_NAMES = new Map([
 /** The ending of the copy of a file that this program changes. */
 const COPY_ENDING = ".before-names";
 
+/** The ending of a file that is not complete yet. Only this program writes it. */
+const DRAFT_ENDING = ".names-draft";
+
 /** A step that cannot run. The message has no content of a file, because a file can hold keys. */
 class NotPossible extends Error {}
 
@@ -68,24 +71,37 @@ function readJson(file) {
   }
 }
 
-/** Writes beside the file first, so a stop in the middle leaves the old file whole. */
-function replaceFile(file, text) {
-  const draft = `${file}.draft`;
-  fs.writeFileSync(draft, text, {
-    flag: "wx",
-    mode: fs.statSync(file).mode & 0o777,
-  });
+/**
+ * Lets `fill` write a draft beside the files and then gives it the name `file`.
+ * So a stop in the middle leaves no half file, only a draft that the next run replaces.
+ */
+function writeWhole(file, draft, fill) {
+  fs.rmSync(draft, { force: true });
+  fill(draft);
   fs.renameSync(draft, file);
+}
+
+function isRegularFile(file) {
+  return fs.lstatSync(file).isFile();
+}
+
+function haveSameBytes(one, other) {
+  return fs.readFileSync(one).equals(fs.readFileSync(other));
 }
 
 /** The step that changes `file` with `change`, or no step when nothing in it has an old name. */
 function fileSteps(file, change) {
   if (!exists(file)) return [];
+  if (!isRegularFile(file))
+    throw new NotPossible(
+      `${file} is a link or a folder. Put the file itself there.`,
+    );
   const before = readJson(file);
   const after = change(before, file);
   if (JSON.stringify(after) === JSON.stringify(before)) return [];
   const copy = file + COPY_ENDING;
-  if (exists(copy))
+  const isCopied = exists(copy) && haveSameBytes(copy, file);
+  if (exists(copy) && !isCopied)
     throw new NotPossible(
       `${copy} exists, and ${file} still has old names. Give the copy a different name.`,
     );
@@ -93,8 +109,15 @@ function fileSteps(file, change) {
     {
       text: `change the names in ${file} and keep the old file as ${copy}`,
       run: () => {
-        fs.copyFileSync(file, copy, fs.constants.COPYFILE_EXCL);
-        replaceFile(file, `${JSON.stringify(after, null, 2)}\n`);
+        const draft = file + DRAFT_ENDING;
+        const mode = fs.statSync(file).mode & 0o777;
+        if (!isCopied)
+          writeWhole(copy, draft, () => fs.copyFileSync(file, draft));
+        writeWhole(file, draft, () =>
+          fs.writeFileSync(draft, `${JSON.stringify(after, null, 2)}\n`, {
+            mode,
+          }),
+        );
       },
     },
   ];

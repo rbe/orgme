@@ -72,18 +72,20 @@ make images ONLY="emailtodisk orgme-ai"   # only these checkouts
 
 Since version 0.11.0, the subsystems `dashboard`, `ernaehrung`, and `odisee26` are `bookmarks`, `foodie`, and `odisee`. Move their data once, before you build the new images:
 
-1. Stop each pod and each program with `make stop`, and make a backup of the data root and of `~/.config/orgme-ai`.
-2. Give the checkouts beside this one the new folder names, and set their remote to the new address, such as `git remote set-url origin https://github.com/rbe/odisee.git`. Odisee takes the name of its image from that address.
-3. Look at the steps, and then run them:
+1. Before you pull a checkout, stop each program with `make stop` there. Stop `make dev` and each launcher with Ctrl-C.
+2. Make a backup of `data/` in this checkout, of `~/Documents/OrgMe`, of `~/.config/orgme-ai`, and of `~/.local/share/dashboard` and `~/.local/share/ernaehrung`. A folder that you do not have needs none.
+3. Pull this checkout. Give the checkouts beside this one the new folder names, and set their remote to the new address, such as `git remote set-url origin https://github.com/rbe/odisee.git`. Odisee takes the name of its image from that address.
+4. Look at the steps, and then run them:
 
 ```bash
 make move-names           # prints the steps and changes nothing
 make move-names APPLY=1   # moves the data
 ```
 
-4. Build the images with `make images PULL=1`, and run `make install` again in each checkout whose launcher you use.
+5. Build the images with `make images PULL=1`, and run `make install` again in each checkout whose launcher you use.
+6. Delete the old launchers `~/.local/bin/dashboard`, `~/.local/bin/ernaehrung`, and `~/.local/bin/odisee26`. An old launcher would start with a new, empty folder.
 
-The command looks at `data/` of this checkout, or the folder in `DATA_DIR`, at the data root of the launcher, at the folders of the AI service, and at the launcher folders in `~/.local/share`. It stops when a folder with the new name exists. It deletes nothing. The old launchers `~/.local/bin/dashboard` and `~/.local/bin/ernaehrung` stay, and you can delete them.
+The command looks at `data/` of this checkout, or the folder in `DATA_DIR`, at the data root of the launcher, at the folders of the AI service, and at the launcher folders in `~/.local/share`. It stops when a folder with the new name exists. It deletes nothing. Of each settings file that it changes, it keeps the old text as `<file>.before-names`. The one in `~/.config/orgme-ai` has your AI keys, so delete these copies when everything works. The command does not change the text of notes and chats: a link there to `/subsystems/ernaehrung/`, for example, no longer works.
 
 ## Demo data
 

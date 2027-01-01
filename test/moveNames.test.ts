@@ -166,6 +166,33 @@ describe("the move of the stored data to the new names", () => {
     expect(fs.existsSync(at("root/foodie/planer/persons.json"))).toBe(true);
   });
 
+  it("finishes a file after a stop between its copy and its new text", () => {
+    fs.copyFileSync(
+      at("config/settings.json"),
+      at("config/settings.json.before-names"),
+    );
+    write("config/settings.json.names-draft", '{ "cloud');
+    const before = snapshot();
+    expect(apply()).toMatchObject({ status: 0, err: "" });
+    expect(readJson("config/settings.json").cloudApps).toHaveProperty("foodie");
+    const after = snapshot();
+    expect(after["config/settings.json.before-names"]).toBe(
+      before["config/settings.json"],
+    );
+    expect(after).not.toHaveProperty("config/settings.json.names-draft");
+  });
+
+  it("changes nothing when a file is a link to another place", () => {
+    write("elsewhere/list.json", { subsystems: [{ name: "dashboard" }] });
+    fs.rmSync(at("root/subsystems.json"));
+    fs.symlinkSync(at("elsewhere/list.json"), at("root/subsystems.json"));
+    const before = snapshot();
+    const { status, err } = apply();
+    expect(status).toBe(1);
+    expect(err).toContain("is a link");
+    expect(snapshot()).toEqual(before);
+  });
+
   it.each([
     ["an empty folder with the new name", "root/foodie/.keep", ""],
     [
@@ -205,34 +232,53 @@ describe("the move of the stored data to the new names", () => {
 });
 
 describe("the move of the names in Podman", () => {
+  // MOUNTS has one line for each running container, as podman inspect prints it.
   const fakePodman = [
     "#!/bin/sh",
-    'if [ "$1" = ps ]; then printf "%s\\n" $RUNNING; exit 0; fi',
-    'for a in "$@"; do printf "%s\\n" "$a"; done',
+    'case "$1" in',
+    'ps) [ -z "$MOUNTS" ] || echo c0ffee ;;',
+    'container) printf "%s\\n" "$MOUNTS" ;;',
+    '*) for a in "$@"; do printf "%s\\n" "$a"; done ;;',
+    "esac",
     "",
   ].join("\n");
 
-  function inPodman(running: string) {
+  function inPodman(mounts: string[]) {
     write("bin/podman", fakePodman, 0o755);
     return moveNames({
       MOVE_NODE_IMAGE: "node:24",
-      RUNNING: running,
+      MOUNTS: mounts.join("\n"),
       PATH: `${at("bin")}:${process.env.PATH}`,
     });
   }
 
-  it.each(["orgme", "orgme-pod-foodie", "dashboard", "emailtodisk-pod-ai"])(
-    "stops while the container %s runs",
-    (name) => {
-      const { status, err } = inPodman(`postgres ${name}`);
-      expect(status).toBe(1);
-      expect(err).toContain(name);
-      expect(err).not.toContain("postgres");
-    },
-  );
+  it.each([
+    ["the data root", "root"],
+    ["the folder of one subsystem", "root/dashboard"],
+    ["a checkout that holds the data root", ""],
+    ["the folder of one client of the AI service", "state/orgme-pod/clients/x"],
+    ["the folder of an old launcher", "share/ernaehrung"],
+  ])("stops while a container runs that has %s", (_case, folder) => {
+    const { status, err } = inPodman([
+      "postgres|/var/lib/volume",
+      `busy_name|/etc/hosts|${at(folder).replace(/\/$/, "")}`,
+    ]);
+    expect(status).toBe(1);
+    expect(err).toContain("busy_name");
+    expect(err).not.toContain("postgres");
+  });
+
+  it("goes on beside a container that uses other folders", () => {
+    const { status } = inPodman([
+      `other|${at("share/other")}`,
+      `near|${at("root-of-others")}`,
+      "no-mounts",
+    ]);
+    expect(status).toBe(0);
+  });
 
   it("mounts each folder once, under its own path, before the image", () => {
-    const { status, out } = inPodman("postgres");
+    const { status, out } = inPodman([]);
     expect(status).toBe(0);
     const args = out.trim().split("\n");
     const image = args.indexOf("node:24");
