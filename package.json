@@ -1,7 +1,7 @@
 {
   "name": "orgme",
   "private": true,
-  "version": "0.13.0",
+  "version": "0.14.0",
   "type": "module",
   "files": [
     "dist/server.cjs"
@@ -52,12 +52,12 @@
     "@rbe/orgme-contract": "github:rbe/orgme-contract#v0.21.0",
     "@rbe/orgme-ui": "github:rbe/orgme-ui#v0.1.2",
     "@tanstack/react-query": "^5.45.1",
-    "bookmarks": "github:rbe/bookmarks#v3.0.0",
+    "bookmarks": "github:rbe/bookmarks#v4.1.0",
     "chokidar": "5.0.0",
     "emailtodisk": "github:rbe/emailtodisk#v0.15.0",
     "erechnung": "github:rbe/erechnung#v1.6.1",
     "express": "^4.21.2",
-    "foodie": "github:rbe/foodie#v2.1.0",
+    "foodie": "github:rbe/foodie#v2.1.1",
     "gray-matter": "^4.0.3",
     "ical.js": "2.2.1",
     "lexical": "^0.42.0",
