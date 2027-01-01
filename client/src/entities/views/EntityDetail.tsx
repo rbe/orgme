@@ -12,6 +12,7 @@ import { DesignView } from "../../core/components/DesignView.tsx";
 import { useTexts } from "../../core/lib/language.ts";
 import { EntryCard } from "../../journal/components/EntryCard.tsx";
 import { EntityHead } from "../components/EntityHead.tsx";
+import { LinkedPersons } from "../components/LinkedPersons.tsx";
 import { ENTITY_SIGIL, ENTITY_TEXTS } from "../lib/entityTexts.ts";
 
 const TABS = ["all", "tasks", "notes"] as const;
@@ -109,6 +110,7 @@ function EntityPage({ id }: { id: string }) {
     <>
       <EntityHead entity={entity} />
       <EntityNumbers counts={entity.counts} />
+      {entity.type === "person" && <LinkedPersons id={entity.id} />}
       <Tabs
         label={t("entries")}
         tabs={TABS.map((value) => ({ id: value, label: t(value) }))}

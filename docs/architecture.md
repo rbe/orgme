@@ -201,7 +201,7 @@ sequenceDiagram
 
 The OrgMe server asks every started subsystem whose health has the flag. `GET /api/subsystems/search?q=` and `GET /api/subsystems/timeline?from=&to=` put the answers together. A hit or an item links to a page of the UI package. A subsystem that has not started gives no hit and no error. BUILT.
 
-Today only `reelbox` sets both flags. The OrgMe code is `server/src/subsystems/subsystemSearch.ts` and `subsystemTimeline.ts`.
+Today only `reelbox` sets both flags. The OrgMe code is `server/src/subsystems/subsystemSearch.ts` and `subsystemTimeline.ts`. Both ask through `subsystemAsk.ts`.
 
 ```mermaid
 flowchart LR
@@ -210,6 +210,10 @@ flowchart LR
   h -- yes --> r["GET /search or GET /timeline<br/>of that subsystem"]
   h -- no --> skip["not asked"]
 ```
+
+## Persons
+
+A person in `emailtodisk`, a person in the food planner of `ernaehrung`, and a buyer in `erechnung` can link to a person of OrgMe. The subsystem stores the id of that person, and OrgMe stores nothing. An equal name is only suggested, and the owner makes each link with a button. The page of a person in OrgMe asks each started subsystem with `GET /api/subsystems/persons?id=` and shows its linked persons. Without OrgMe, a subsystem has no link and works as before ([ADR-0025](adr/ADR-0025.md) decision 15). The code is `server/src/subsystems/subsystemPersons.ts`. BUILT.
 
 ## External sends only on a button
 

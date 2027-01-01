@@ -1,4 +1,4 @@
-// id: ADR-0001 ADR-0026
+// id: ADR-0001 ADR-0025 ADR-0026
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   act,
@@ -304,5 +304,86 @@ describe("the page of one entity", () => {
       (await screen.findAllByRole("button", { name: "Delete entry" })).length,
     ).toBe(3);
     expect(screen.getByRole("button", { name: "Priority: High" })).toBeTruthy();
+  });
+});
+
+describe("the persons of the subsystems", () => {
+  const withLinked =
+    (answer: { status?: number; body: unknown }, type = "person"): Answer =>
+    (call) => {
+      if (call.url.startsWith("/api/subsystems/persons")) return answer;
+      if (call.url === "/api/entities/p1")
+        return { body: { ...ANNA_COUNTED, type } };
+      return answerAnna(call);
+    };
+  const ANNA_IN_APPS = [
+    {
+      subsystem: "ernaehrung",
+      title: "Anna",
+      text: "Planer",
+      href: "personen",
+    },
+    { subsystem: "erechnung", title: "Anna", text: "1 Rechnung", href: "" },
+    { subsystem: "erechnung", title: "Anna B", text: "2 Rechnungen", href: "" },
+  ];
+
+  it("link to the page of each subsystem", async () => {
+    const calls = stubApi(
+      withLinked({ body: { persons: ANNA_IN_APPS, problems: [] } }),
+    );
+    show("/entity/p1");
+    const list = await screen.findByRole("list", {
+      name: "In den Subsystemen",
+    });
+
+    expect(
+      within(list)
+        .getAllByRole("link")
+        .map((link) => link.getAttribute("href")),
+    ).toEqual([
+      "/subsystems/ernaehrung/personen",
+      "/subsystems/erechnung/",
+      "/subsystems/erechnung/",
+    ]);
+    expect(calls.map(({ url }) => url)).toContain(
+      "/api/subsystems/persons?id=p1",
+    );
+  });
+
+  it("have no section without a link, and none for a topic", async () => {
+    stubApi(withLinked({ body: { persons: [], problems: [] } }));
+    show("/entity/p1");
+    await screen.findByText("Gesamt");
+    expect(screen.queryByText("In den Subsystemen")).toBeNull();
+    cleanup();
+
+    const calls = stubApi(
+      withLinked({ body: { persons: ANNA_IN_APPS, problems: [] } }, "topic"),
+    );
+    show("/entity/p1");
+    await screen.findByText("Gesamt");
+    expect(calls.some(({ url }) => url.includes("/subsystems/"))).toBe(false);
+  });
+
+  it("name a subsystem that answers wrong, and a failed read", async () => {
+    stubApi(
+      withLinked({
+        body: {
+          persons: [],
+          problems: [{ subsystem: "ernaehrung", detail: "Status 500." }],
+        },
+      }),
+    );
+    show("/entity/p1");
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "Status 500.",
+    );
+    cleanup();
+
+    stubApi(withLinked({ status: 500, body: { error: "x" } }));
+    show("/entity/p1");
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Die verknüpften Personen der Subsysteme konnten nicht geladen werden.",
+    );
   });
 });

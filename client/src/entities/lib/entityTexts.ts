@@ -47,6 +47,10 @@ const DE = {
   noEntries: "Noch keine Einträge, die {name} erwähnen.",
   noTasks: "Noch keine Aufgaben, die {name} erwähnen.",
   noNotes: "Noch keine Notizen, die {name} erwähnen.",
+  linked: "In den Subsystemen",
+  linkedFailed:
+    "Die verknüpften Personen der Subsysteme konnten nicht geladen werden.",
+  linkedProblem: "Personen aus {name}: {detail}",
 };
 
 export type EntityText = keyof typeof DE;
@@ -93,5 +97,8 @@ export const ENTITY_TEXTS: Texts<EntityText> = {
     noEntries: "No entry mentions {name} yet.",
     noTasks: "No task mentions {name} yet.",
     noNotes: "No note mentions {name} yet.",
+    linked: "In the subsystems",
+    linkedFailed: "The linked persons of the subsystems did not load.",
+    linkedProblem: "Persons of {name}: {detail}",
   },
 };
