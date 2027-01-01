@@ -15,6 +15,7 @@ export function LinkedPersons({ id }: { id: string }) {
   const { data, error } = useQuery({
     queryKey: ["subsystem-persons", id],
     queryFn: () => api.subsystems.persons(id),
+    meta: { errorHandledLocally: true },
   });
   const problems = error
     ? [t("linkedFailed")]

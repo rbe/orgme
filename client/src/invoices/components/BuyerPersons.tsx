@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Btn, Card, ErrorState } from "@rbe/orgme-ui";
@@ -11,17 +11,19 @@ import { INVOICE_TEXTS } from "../lib/invoiceTexts.ts";
 
 const nameKey = (name: string) => name.trim().toLocaleLowerCase("de");
 
-/** The person that the row offers before the owner picks one: the link, or a person with the same name. */
+/** The person that the row offers before the owner picks one: the link, or the only person with the same name. */
 function offeredPerson(buyer: LinkedBuyer, persons: readonly Entity[]): string {
   if (buyer.person) return buyer.person;
   const key = nameKey(buyer.name);
-  return persons.find(({ name }) => nameKey(name) === key)?.id ?? "";
+  const same = persons.filter(({ name }) => nameKey(name) === key);
+  return same.length === 1 ? same[0].id : "";
 }
 
 /** Stores or removes the link of one buyer. Only a click of the owner calls it. */
 function useBuyerLink(buyer: LinkedBuyer, onStored: () => void) {
   const qc = useQueryClient();
   return useMutation({
+    meta: { errorHandledLocally: true },
     mutationFn: (person: string) =>
       person
         ? invoiceApi.linkBuyer(buyer, person)
@@ -64,6 +66,7 @@ function BuyerRow({
   persons: readonly Entity[];
 }) {
   const t = useTexts(INVOICE_TEXTS);
+  const hintId = useId();
   const [picked, setPicked] = useState<string | null>(null);
   const store = useBuyerLink(buyer, () => setPicked(null));
   const value = picked ?? offeredPerson(buyer, persons);
@@ -80,6 +83,7 @@ function BuyerRow({
         <div className="design-view-actions">
           <select
             aria-label={t("personOf", { name: buyer.name })}
+            aria-describedby={isSuggested ? hintId : undefined}
             value={value}
             disabled={store.isPending}
             onChange={(e) => setPicked(e.target.value)}
@@ -95,9 +99,12 @@ function BuyerRow({
           >
             {t(action)}
           </Btn>
-          {isSuggested && <span>{t("sameName")}</span>}
+          {isSuggested && <span id={hintId}>{t("sameName")}</span>}
           {isStored && target && (
-            <Link to={entityPath(target.id)}>
+            <Link
+              className="ui-btn ui-btn--secondary ui-btn--sm"
+              to={entityPath(target.id)}
+            >
               {t("openPerson", { name: target.name })}
             </Link>
           )}
@@ -118,11 +125,13 @@ export function BuyerPersons() {
   const buyers = useQuery({
     queryKey: BUYERS_QUERY_KEY,
     queryFn: invoiceApi.buyers,
+    meta: { errorHandledLocally: true },
     retry: false,
   });
   const persons = useQuery({
     queryKey: ["entities", "person"],
     queryFn: () => api.entities.list({ type: "person" }),
+    meta: { errorHandledLocally: true },
   });
   const failed = [buyers, persons].filter((q) => q.isError && !q.data);
   if (failed.length > 0)

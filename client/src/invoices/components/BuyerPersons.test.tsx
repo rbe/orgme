@@ -28,7 +28,7 @@ const PERSONS = [
 ];
 
 /** A small erechnung: it stores the link of its one buyer. */
-function stubApi(buyer: LinkedBuyer, failing = "") {
+function stubApi(buyer: LinkedBuyer, failing = "", persons = PERSONS) {
   const writes: { url: string; body: unknown }[] = [];
   let stored = buyer;
   const json = (status: number, body: unknown) =>
@@ -39,7 +39,7 @@ function stubApi(buyer: LinkedBuyer, failing = "") {
       const url = String(input);
       if (failing && url.startsWith(failing))
         return json(502, { error: "nicht gestartet" });
-      if (url.startsWith("/api/entities")) return json(200, PERSONS);
+      if (url.startsWith("/api/entities")) return json(200, persons);
       if (init?.method === "POST") {
         const body = JSON.parse(String(init.body));
         writes.push({ url, body });
@@ -96,6 +96,13 @@ describe("BuyerPersons", () => {
         body: { tenant: 1, buyer: "K-1", person: "p1" },
       },
     ]);
+    expect(button().disabled).toBe(true);
+  });
+
+  it("offers nobody when two persons have the name of the buyer", async () => {
+    stubApi(KIM, "", [...PERSONS, { ...PERSONS[0], id: "p3" }]);
+    show();
+    expect((await choice()).value).toBe("");
     expect(button().disabled).toBe(true);
   });
 

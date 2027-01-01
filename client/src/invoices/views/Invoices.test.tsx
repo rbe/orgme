@@ -18,6 +18,7 @@ import type {
   InvoiceJson,
   InvoiceList,
   InvoiceSeller,
+  LinkedBuyer,
 } from "../../../../shared/src/invoices/invoiceTypes.ts";
 
 // The page "Rechnungen" of ADR-2026-12-19-pr2: a list with draft and sent
@@ -99,7 +100,10 @@ function answer(status: number, body: unknown): Response {
   });
 }
 
-function stubApi(routes: Record<string, () => Response>) {
+function stubApi(
+  routes: Record<string, () => Response>,
+  buyers: LinkedBuyer[] = [],
+) {
   const calls: { method: string; url: string; body: unknown }[] = [];
   vi.stubGlobal(
     "fetch",
@@ -112,7 +116,7 @@ function stubApi(routes: Record<string, () => Response>) {
         body: init?.body ? JSON.parse(String(init.body)) : null,
       });
       if (url.startsWith("/api/subsystems/erechnung/buyers"))
-        return answer(200, { buyers: [] });
+        return answer(200, { buyers });
       if (url.startsWith("/api/entities")) return answer(200, []);
       const route = routes[`${method} ${url}`];
       return route
@@ -161,6 +165,18 @@ describe("Invoices", () => {
       sent.getByRole("link", { name: "PDF öffnen" }).getAttribute("href"),
     ).toBe("/api/invoices/1010001/pdf");
     expect(sent.queryByRole("button")).toBeNull();
+  });
+
+  it("lists the buyers with their person below the invoices", async () => {
+    stubApi({ "GET /api/invoices": () => answer(200, LIST) }, [
+      { tenant: 1, buyer: "K-1", name: "Kunde GmbH", invoices: 2 },
+    ]);
+    renderPage();
+    expect(
+      await screen.findByRole("combobox", {
+        name: "Person in OrgMe für Kunde GmbH",
+      }),
+    ).toBeTruthy();
   });
 
   it("says that there is no invoice yet", async () => {
