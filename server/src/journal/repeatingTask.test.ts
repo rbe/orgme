@@ -227,6 +227,62 @@ describe("repeating tasks", () => {
     expect(await deadlines()).toEqual([TODAY, "2027-02-05"]);
   });
 
+  it("gives an older task a repetition of its own", async () => {
+    const rent = await create({ deadline: TODAY, repeat: "1m" });
+    await onDay("2027-02-05");
+    await change(rent.id, { repeat: "2w" });
+    expect((await allTasks()).map((t) => [t.deadline, t.repeat])).toEqual([
+      [TODAY, null],
+      ["2027-01-19", null],
+      ["2027-02-02", "2w"],
+      ["2027-02-05", "1m"],
+    ]);
+  });
+
+  it("writes a new task when the earlier one became a note", async () => {
+    const rent = await create({ deadline: TODAY, repeat: "1m" });
+    await onDay("2027-02-05");
+    await change((await allTasks())[1].id, { type: "note" });
+    await change(rent.id, { repeat: "1m" });
+    await onDay("2027-03-05");
+    expect(await deadlines()).toEqual([TODAY, "2027-02-05", "2027-03-05"]);
+  });
+
+  it("adds the missed dates when the owner restores the task", async () => {
+    const rent = await create({ deadline: TODAY, repeat: "1m" });
+    await fetch(`${baseUrl}/${rent.id}`, { method: "DELETE" });
+    await onDay("2027-02-05");
+    await fetch(`${baseUrl}/${rent.id}/restore`, { method: "POST" });
+    expect(await deadlines()).toEqual([TODAY, "2027-02-05"]);
+  });
+
+  it("does not stop the server when the index cannot be saved", async () => {
+    await create({ deadline: TODAY, repeat: "1m" });
+    vi.spyOn(store, "save").mockImplementation(() => {
+      throw new Error("no space left");
+    });
+    await onDay("2027-02-05");
+    vi.restoreAllMocks();
+    expect(await deadlines()).toEqual([TODAY, "2027-02-05"]);
+  });
+
+  it("looks when the server starts", async () => {
+    await create({ deadline: TODAY, repeat: "1m" });
+    store.flushPendingSave();
+    vi.setSystemTime(new Date("2027-02-05T08:00:00"));
+    vi.resetModules();
+    vi.stubEnv("ORGME_DATADIR", root);
+    vi.doMock("./watcher.ts", () => ({ startWatcher: () => {} }));
+    const { bootstrapApp } = await import("../core/bootstrapApp.ts");
+    bootstrapApp();
+    const { getStore } = await import("../core/store.ts");
+    const started = getStore().queryEntries({ type: "task" });
+    expect(started.map((t) => t.deadline)).toEqual(["2027-02-05", TODAY]);
+    getStore().flushPendingSave();
+    vi.doUnmock("./watcher.ts");
+    vi.unstubAllEnvs();
+  });
+
   it("looks at the start and at each new day", async () => {
     await create({ deadline: TODAY, repeat: "1d" });
     vi.useFakeTimers({

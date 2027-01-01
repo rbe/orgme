@@ -158,15 +158,33 @@ function extractRepeatMarkers(text: string): {
   return { text: out, markers, rule };
 }
 
+/**
+ * An event does not repeat: a marker behind `event:` stays where it is, and
+ * one before it goes to the end, because the text must start with `event:`.
+ */
+function textOfEvent(input: string): string {
+  const at = input.search(/event:/i);
+  const { text, markers } = extractRepeatMarkers(input.slice(0, at));
+  return [text + input.slice(at), ...markers].join(" ");
+}
+
 export function parseCapture(input: string): ParsedCapture {
+  const { text, rule } = extractRepeatMarkers(input);
+  const parsed = parseMarkers(text, rule);
+  return rule && parsed.type === "event"
+    ? parseMarkers(textOfEvent(input))
+    : parsed;
+}
+
+/** Reads `input`, whose repeat marker is out of the text and is `rule`. */
+function parseMarkers(input: string, rule?: string): ParsedCapture {
   let priority: Priority | undefined;
   let complexity: Complexity | undefined;
   const mentionNames: string[] = [];
   const mentionSigils: string[] = [];
 
   // Extract !date (deadline) and ~date (follow_up)
-  const marker = extractRepeatMarkers(input);
-  const afterDeadline = extractDates(marker.text, "!");
+  const afterDeadline = extractDates(input, "!");
   const afterFollowUp = extractDates(afterDeadline.text, "~");
   const deadline = afterDeadline.date;
   const follow_up = afterFollowUp.date;
@@ -228,11 +246,10 @@ export function parseCapture(input: string): ParsedCapture {
     (/^[-*]?\s*\[\s*\]/.test(content) ||
       /^todo:/i.test(content) ||
       !!deadline ||
-      !!marker.rule);
+      !!rule);
 
   return {
-    // An event does not repeat, so a repeat marker goes back into its text.
-    content: isEvent ? [content, ...marker.markers].join(" ") : content,
+    content,
     type: isEvent ? "event" : isTask ? "task" : "note",
     mentionNames,
     mentionSigils,
@@ -242,7 +259,7 @@ export function parseCapture(input: string): ParsedCapture {
     complexity,
     repeat: isEvent
       ? undefined
-      : (marker.rule ?? repeatRuleOfPhrase(content) ?? undefined),
+      : (rule ?? repeatRuleOfPhrase(content) ?? undefined),
   };
 }
 

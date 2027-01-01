@@ -76,6 +76,10 @@ function TodayEntries({
   const open = due.filter(
     (e) => e.status !== "finished" && !eventIds.has(e.id),
   );
+  // What stands under "due today" is not listed a second time below it. That
+  // holds for each repeating task that OrgMe adds today.
+  const openIds = new Set(open.map((e) => e.id));
+  const alsoCaptured = captured.filter((e) => !openIds.has(e.id));
   const nothingDue =
     overdue.length === 0 && open.length === 0 && events.length === 0;
 
@@ -87,7 +91,7 @@ function TodayEntries({
       <TodaySection title={t("dueToday")} entries={open} />
       <TodaySection title={t("events")} entries={events} />
       {complete && nothingDue && <EmptyState>{t("nothingDue")}</EmptyState>}
-      {captured.length > 0 && <CapturedToday entries={captured} />}
+      {alsoCaptured.length > 0 && <CapturedToday entries={alsoCaptured} />}
     </>
   );
 }

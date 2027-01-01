@@ -251,7 +251,7 @@ describe("parseCapture with a repetition", () => {
     const parsed = parseCapture("event: choir !weekly every week");
     expect(parsed.type).toBe("event");
     expect(parsed.repeat).toBeUndefined();
-    expect(parsed.content).toBe("event: choir every week !weekly");
+    expect(parsed.content).toBe("event: choir !weekly every week");
   });
 
   it.each([

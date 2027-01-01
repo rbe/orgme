@@ -79,6 +79,14 @@ function renderToday() {
 }
 
 describe("Today", () => {
+  it("lists a task of today that is due today once", async () => {
+    const rent = entry({ id: "r", type: "task", content: "Pay rent" });
+    stubEntries([rent], [rent]);
+    renderToday();
+    expect(await screen.findByText("Pay rent")).toBeTruthy();
+    expect(screen.queryByText("Heute erfasst")).toBeNull();
+  });
+
   it("shows an overdue task in a section of its own", async () => {
     stubEntries(
       [],

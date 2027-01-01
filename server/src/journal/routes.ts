@@ -492,5 +492,6 @@ entriesRouter.post("/:id/restore", (req, res) => {
 
   indexJournalFile(filePath);
   store.save();
+  if (journal.entries[idx].meta.repeat) addDueTasks(todayStr());
   return res.json({ ok: true });
 });

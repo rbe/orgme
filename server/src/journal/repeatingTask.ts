@@ -4,7 +4,7 @@
  * moves there, in any status of the older task.
  */
 
-import { v4 as uuidv4, v5 as uuidv5 } from "uuid";
+import { v5 as uuidv5 } from "uuid";
 import {
   isRepeatRule,
   moveWithDeadline,
@@ -138,18 +138,34 @@ function writeNextTask(row: EntryRow, next: NextDate, id: string): void {
 }
 
 /**
+ * The id of the task for `deadline` after `row`. It comes from both, so a run
+ * after a stop finds the task that it wrote. A task that the owner deleted or
+ * turned into a note leaves its id, and the next one is free.
+ */
+function nextTaskId(row: EntryRow, deadline: string): string {
+  const store = getStore();
+  for (let attempt = 0; ; attempt++) {
+    const name = `${row.id} ${deadline} ${attempt}`;
+    const id = uuidv5(name, NEXT_TASK_NAMESPACE);
+    const known = store.getEntry(id);
+    const isNextTask =
+      known?.deleted === 0 &&
+      known.type === "task" &&
+      known.deadline === deadline;
+    if (!known || isNextTask) return id;
+  }
+}
+
+/**
  * Moves the repetition of `row` to its task for `next`, and returns that task.
- * The next task is written first, and its id comes from the older one. So a
- * failure between the two writes does not end the repetition, and the next
- * run finds the task and writes no second one.
+ * The next task is written first, so a failure between the two writes does
+ * not end the repetition.
  */
 function moveRepetition(row: EntryRow, next: NextDate): EntryRow | undefined {
   const store = getStore();
-  const fixedId = uuidv5(row.id, NEXT_TASK_NAMESPACE);
-  const known = store.getEntry(fixedId);
-  // The owner deleted that task and then chose a rule for the older one again.
-  const id = known?.deleted ? uuidv4() : fixedId;
-  if (known && !known.deleted) writeRule(known, next.repeat);
+  const id = nextTaskId(row, next.deadline);
+  const known = store.getEntry(id);
+  if (known) writeRule(known, next.repeat);
   else writeNextTask(row, next, id);
   writeRule(row, undefined);
   return store.getEntry(id);
@@ -170,8 +186,9 @@ function addDueTasksOf(row: EntryRow, today: string): void {
  * day or the next start.
  */
 export function addDueTasks(today: string): void {
-  const store = getStore();
-  const rows = store.queryEntries({ type: "task" }).filter((r) => r.repeat);
+  const rows = getStore()
+    .queryEntries({ type: "task" })
+    .filter((row) => row.repeat);
   for (const row of rows) {
     try {
       addDueTasksOf(row, today);
@@ -179,7 +196,6 @@ export function addDueTasks(today: string): void {
       console.error(`[repeat] No next task for the entry ${row.id}:`, err);
     }
   }
-  if (rows.length > 0) store.save();
 }
 
 /** Adds the due tasks now, and again at each new day while the server runs. */
