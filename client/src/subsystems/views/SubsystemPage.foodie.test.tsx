@@ -45,9 +45,18 @@ function answer(status: number, body: unknown): Response {
   });
 }
 
-function stubApi(list: SubsystemList) {
+/** One person in one flat, and a day without meals. */
+const PLANNED: Record<string, unknown> = {
+  [`${PLANNER_API}/persons`]: [{ id: "p1", name: "Mia", color: "#aabbcc" }],
+  [`${PLANNER_API}/flats`]: [
+    { id: "flat-1", name: "Stadt", type: "home", isPrimary: true },
+  ],
+};
+
+function stubApi(list: SubsystemList, more: Record<string, unknown> = {}) {
   const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
+    if (url in more) return answer(200, more[url]);
     if (url === "/api/subsystems") return answer(200, list);
     if (url === "/api/settings") return answer(200, SETTINGS);
     if (url === "/api/ai/status" || url === `${PLANNER_API}/ai`)
@@ -64,7 +73,13 @@ function stubApi(list: SubsystemList) {
     if (url === `${PLANNER_API}/onboarding`)
       return answer(200, { status: "completed" });
     if (url.startsWith(`${PLANNER_API}/day`))
-      return answer(200, { flatName: "Stadt", presentPersonIds: [] });
+      return answer(200, {
+        flatId: "flat-1",
+        flatName: "Stadt",
+        presentPersonIds: [],
+      });
+    if (url.startsWith(`${PLANNER_API}/shopping`))
+      return answer(200, { items: [] });
     if (url.startsWith(`${PLANNER_API}/week`))
       return answer(200, { weekStart: "", weekEnd: "", cells: [], trips: [] });
     if (url === `${DIARY_API}/mahlzeiten`) return answer(201, { id: "m1" });
@@ -169,19 +184,20 @@ describe("foodie UI package in OrgMe", () => {
   });
 
   it("opens a day of the food planner from its item in the bar", async () => {
-    const fetchMock = stubApi(foodie("started"));
+    const fetchMock = stubApi(foodie("started"), PLANNED);
     renderShell("/today");
     fireEvent.click(
       await screen.findByRole("link", { name: "Foodie: Tag planen" }),
     );
     expect(
-      await screen.findByRole("link", { name: "Personen anlegen" }),
+      await screen.findByRole("heading", { name: /^Stadt · / }),
     ).toBeTruthy();
+    expect(screen.getByRole("checkbox", { name: "Mia" })).toBeTruthy();
     const item = screen.getByRole("link", { name: "Foodie: Tag planen" });
     expect(item.getAttribute("aria-current")).toBe("page");
     expect(
       fetchMock.mock.calls.some(([u]) =>
-        String(u).startsWith(`${PLANNER_API}/week`),
+        String(u).startsWith(`${PLANNER_API}/day?`),
       ),
     ).toBe(true);
   });

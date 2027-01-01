@@ -44,4 +44,6 @@ The owner wrote on 2027-01-01 about Foodie: "in all views changed data should be
 - plan: proven: the item "Tag planen" opens the page of a day, `SubsystemPage.foodie.test.tsx`.
 - plan: proven: a meal is stored through the forwarding route without a button, `SubsystemPage.foodie.test.tsx`.
 - regression: none, this change fixes no fault.
+- Finding, fixed: the test of the new item loaded no day. It now has a person and a flat, and it checks the day.
+- Left alone: a second click on "Tag planen" keeps the day that is open, and only a reload then goes to today. The button "Heute" goes to today.
 - Left alone: the own pages of OrgMe keep their buttons.
