@@ -160,9 +160,14 @@ BUILD_CMD = set -eu; \
 	$(THIS_MAKE) --no-print-directory image-ci
 # make test runs the project checks and the unit tests. Lint, format and
 # EditorConfig are their own targets. make coverage runs the suite once more with coverage.
+# Vitest runs twice, for the client and for the server. Each run prints only failed
+# tests and the totals, and writes every test to its own file in
+# build/test-results. The path of the client starts in client/.
+CLIENT_VITEST_ARGS = $(foreach VITEST_REPORT,../build/test-results/client.xml,$(VITEST_ARGS))
+SERVER_VITEST_ARGS = $(foreach VITEST_REPORT,build/test-results/server.xml,$(VITEST_ARGS))
 TEST_CMD = set -eu; \
 	$(NODE_DEPS); \
-	$(NODE) sh -c '$(NODE_GIT) && npm test'
+	$(NODE) sh -c '$(NODE_GIT) && npm run test:client -- $(CLIENT_VITEST_ARGS) && npm run test:server -- $(SERVER_VITEST_ARGS)'
 # SHFMT and SHELLCHECK of r-shell (shell.mk) check the scripts of SHELL_FILES.
 SHELL_FILES = scripts/build-images.sh scripts/move-names.sh scripts/reelbox-downloads.sh
 FORMAT_CMD = set -eu; $(NODE_DEPS); $(NODE) npm run format:check; $(SHFMT) -d $(SHELL_FILES)
@@ -178,8 +183,7 @@ INTEGRATION_CMD = true
 COVERAGE_REPORTS = build/coverage/client/lcov.info@client build/coverage/server/lcov.info
 COVERAGE_CMD = set -eu; \
 	$(NODE_DEPS); \
-	mkdir -p build/coverage build/test-results; \
-	$(NODE) sh -c '$(NODE_GIT) && npm run test:client:coverage -- --coverage.reporter=lcov && npm run test:server:coverage -- --coverage.reporter=lcov'; \
+	$(NODE) sh -c '$(NODE_GIT) && npm run test:client:coverage -- $(CLIENT_VITEST_ARGS) $(VITEST_COVERAGE_ARGS) && npm run test:server:coverage -- $(SERVER_VITEST_ARGS) $(VITEST_COVERAGE_ARGS)'; \
 	$(DIFF_COVER_ALL)
 RENDER_DOCS = 1
 DOCS_OPTIONS = --index-title "OrgMe docs"
