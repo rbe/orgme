@@ -26,7 +26,7 @@ The project installs the four common skills that it lacks: `r-onboard`, `r-syste
 
 ## Review
 
-- `make gates` passed on this machine: editorconfig, format, lint, test, integration, and coverage. The logs in `build/logs/` name the skipped tests.
+- `make gates` passed on this machine: editorconfig, format, lint, test, integration, and coverage. Skipped tests: 0 in `test`, unknown in `integration`, which has no tests here. The run used the image `node:24-bookworm`, because this machine cannot reach the Debian packages. CI runs the gates with the image of the `Makefile`.
 - `make links-check` and `make ids` passed.
 - security: no secret, no new input, and no new command in the diff.
 - privacy: no personal data in the diff.
