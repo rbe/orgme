@@ -8,6 +8,7 @@ related_adrs:
   - "0009"
   - "0026"
   - "2026-12-31-3eg"
+  - "2027-01-01-n4s"
 ---
 
 # Design System
@@ -23,6 +24,7 @@ They have the look of the design package `@rbe/orgme-ui`. The page of the AI ser
 - **Colours:** CSS uses the variables of the package (`--fg`, `--surface`, `--line`, `--accent`, `--r`, …), never a hex value.
 - **Height:** the page scrolls. A view whose lists scroll alone, such as the lanes of the todos, sets the class `design-view-fill` on the child of `DesignView`.
 - **Texts:** each visible text stands in a `Texts` object in German and English, in `lib/` of the module. The component reads it with `useTexts` (`core/lib/language.ts`), and `language.test.ts` lists each object. A date gets the language as the second argument of `formatDate` and `relativeDate`. The one language switch stands in the header, on a phone in the drawer.
+- **Forms:** a form that changes a stored record has no save button. It stores each change at once with `useAutosave` and shows its state with `SaveState`, both from `@rbe/orgme-ui`. [ADR-2027-01-01-n4s](../../../docs/adr/ADR-2027-01-01-n4s.md) has the rules.
 - **Focus:** when a form or an editor closes, the focus goes back to the button that opened it.
 
 ## Pages of the subsystems
