@@ -9,7 +9,7 @@ The rules of the pipeline stand once, in the skills `r-project-setup` (the Make 
 | Image               | `ghcr.io/rbe/orgme`                                                                                                                                            |
 | GitHub repository   | `rbe/orgme`, public. It started on 2027-01-01 without the Git history of the earlier private repository                                                        |
 | Default branch      | `main`                                                                                                                                                         |
-| Toolchain           | Node 24 in `node:24-bookworm-slim`, run by Podman. The host needs make, Podman, and git                                                                        |
+| Toolchain           | Node 24 in `node:24-bookworm`, run by Podman. The shipped image uses the slim one. The host needs make, Podman, and git                                        |
 | `make test`         | The unit tests. `make lint`, `make format`, and `make editorconfig` are their own targets, and the `test` job runs them before `make test` |
 | `make integration`  | `true`. The repository has no integration test.                                                                                                                |
 | `make coverage`     | Runs the client and the server suite with lcov output. diff-cover reads the two lcov files in one run                                                          |

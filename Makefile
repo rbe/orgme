@@ -78,7 +78,10 @@ HELP_LEAD ?= OrgMe. Vite dev server: http://127.0.0.1:$(DEV_PORT). make run is h
 HELP_COMMANDS = setup build test gates dev images run sign-in stop install all pull-request doctor
 
 NODE_VERSION ?= 24
-NODE_IMAGE ?= node:$(NODE_VERSION)-bookworm-slim
+# The full Node image of r-node (node.mk). It holds git, which the tests use, and
+# ps, which the dev servers use. The slim image has neither. The shipped image
+# does not read this variable: the Containerfile names its own base image.
+NODE_IMAGE ?= $(NODE_DEPS_IMAGE)
 # curl runs in this image for the smoke check of make build. It joins the
 # network of the smoke container, so no port of the host is used.
 CURL_IMAGE ?= curlimages/curl:8.17.0
@@ -89,19 +92,19 @@ GITHUB_SHA ?=
 GITHUB_RUN_NUMBER ?=
 
 # r-node (node.mk) builds the podman run line of $(NODE). NODE_USER is empty,
-# so the container runs as root: the tests install git with apt-get (NODE_GIT).
+# so the container runs as root, which rootless Podman maps to the host user.
 # NODE_RUN_ARGS adds the environment of the jobs. GITHUB_TOKEN is the job token.
 NODE_USER =
 NODE_ENV_ARGS = -e NODE_VERSION="$(NODE_VERSION)" -e GITHUB_TOKEN -e GITHUB_RUN_NUMBER -e GITHUB_REF -e GITHUB_REF_NAME -e GITHUB_SHA -e GITHUB_REPOSITORY -e GITHUB_SERVER_URL
 NODE_RUN_ARGS = $(NODE_ENV_ARGS)
 
-# The test suite reads the tracked tree with git. The slim Node image does not
-# ship git, so npm test and coverage install it first.
-NODE_GIT = apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends git ca-certificates && git config --global --add safe.directory /work
+# The test suite reads the tracked tree with git. Git refuses a folder of another
+# user, so npm test and coverage allow /work first.
+NODE_GIT = git config --global --add safe.directory /work
 
 # Host mode (TOOLS=host of r-project-setup): npm and node run from PATH, for a
-# machine without Podman, such as a cloud session. The host has git already. make
-# format and make lint then need shfmt and shellcheck on PATH too.
+# machine without Podman, such as a cloud session. The host needs no change of its
+# git settings. make format and make lint then need shfmt and shellcheck on PATH too.
 ifeq ($(value TOOLS),host)
 NODE_GIT = true
 # ESLint here has no ignore for build/, so the pinned Python tools of host mode
@@ -109,9 +112,9 @@ NODE_GIT = true
 HOST_TOOLS_DIR ?= $(HOME)/.cache/orgme-host-tools
 endif
 
-# Dev servers (dev, dev-server, preview) in the full Node image: same Node,
-# plus `ps`, which concurrently needs to stop its children (the slim image has
-# none, so Ctrl-C crashed it before the API flushed its last write).
+# Dev servers (dev, dev-server, preview) run in NODE_IMAGE too. concurrently needs
+# `ps` of the full image to stop its children. Without it, Ctrl-C crashes
+# concurrently before the API flushes its last write.
 # Ports are published on 127.0.0.1 only; the servers listen on 0.0.0.0 inside
 # the container so the published port reaches them. DATA_DIR is mounted at
 # /data, the same folder `make run` uses. From a terminal the container
@@ -129,15 +132,13 @@ DEV_DATA_ARGS = --tz=local -e ORGME_HOST=0.0.0.0 -v "$(DATA_PATH)":/data:Z -e $(
 # make dev is the shared target dev of r-node (node.mk). It runs the API and
 # Vite in one container and publishes DEV_PORT and the API port.
 DEV_SERVER = 1
-DEV_IMAGE = $(NODE_DEPS_IMAGE)
 DEV_RUN_ARGS = $(DEV_DATA_ARGS) -p 127.0.0.1:$(API_HOST_PORT):$(API_PORT)
 DEV_CMD = node_modules/.bin/concurrently "npm run sign-in-link -- http://127.0.0.1:$(DEV_PORT) && npm run dev:server" "npm run dev:client -- --host $(DEV_ADDRESS) --port $(DEV_PORT) --strictPort"
 # dev-server and preview run through $(NODE) of r-node. For these two targets
-# only, NODE_IMAGE is NODE_DEPS_IMAGE, and NODE_RUN_ARGS adds -it, --init, the
-# data folder, and the published ports of DEV_PORTS. Host mode runs them from PATH.
+# only, NODE_RUN_ARGS adds -it, --init, the data folder, and the published ports of
+# DEV_PORTS. Host mode runs them from PATH.
 NODE_TTY := $(shell [ -t 0 ] && printf '%s' -it)
 NODE_DEV_TARGETS = preview dev-server
-$(NODE_DEV_TARGETS): NODE_IMAGE = $(NODE_DEPS_IMAGE)
 $(NODE_DEV_TARGETS): NODE_RUN_ARGS = $(NODE_ENV_ARGS) $(NODE_TTY) --init $(DEV_DATA_ARGS) $(DEV_PORTS)
 preview: DEV_PORTS = -p 127.0.0.1:$(PREVIEW_HOST_PORT):$(PREVIEW_PORT)
 dev-server: DEV_PORTS = -p 127.0.0.1:$(API_HOST_PORT):$(API_PORT)
