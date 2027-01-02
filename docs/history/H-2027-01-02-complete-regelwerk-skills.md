@@ -26,4 +26,15 @@ The project installs the four common skills that it lacks: `r-onboard`, `r-syste
 
 ## Review
 
-Not invoked yet.
+- `make gates` passed on this machine: editorconfig, format, lint, test, integration, and coverage. The logs in `build/logs/` name the skipped tests.
+- `make links-check` and `make ids` passed.
+- security: no secret, no new input, and no new command in the diff.
+- privacy: no personal data in the diff.
+- ux-ui-design: does not apply, no screen changed.
+- api-design: does not apply, no route and no export changed.
+- observability: does not apply, no program text changed.
+- performance: does not apply, no data is read.
+- finding: none. The agent `r-reviewer` compared each installed file with v0.53.0.
+- left alone: nothing.
+- plan: proven: the four skills are installed, `make apm` wrote them and `git status` shows the four new folders.
+- regression: none, this change fixes no fault.
