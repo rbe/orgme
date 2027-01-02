@@ -26,3 +26,7 @@ dependencies:
         - r-performance
         - r-skills-review
         - r-ux-ui-design
+        - r-onboard
+        - r-system-state-report
+        - r-board-merge-report
+        - r-board-merge

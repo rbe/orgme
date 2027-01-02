@@ -30,6 +30,16 @@ dependencies:
   - .claude/hooks/Regelwerk/hooks/scripts/hook-command.sh
   - .claude/skills/r-api-design
   - .claude/skills/r-api-design/SKILL.md
+  - .claude/skills/r-board-merge
+  - .claude/skills/r-board-merge-report
+  - .claude/skills/r-board-merge-report/SKILL.md
+  - .claude/skills/r-board-merge-report/merge-report.mk
+  - .claude/skills/r-board-merge-report/references/finding-kinds.md
+  - .claude/skills/r-board-merge-report/references/report-form.md
+  - .claude/skills/r-board-merge-report/scripts/board_numbers.py
+  - .claude/skills/r-board-merge-report/scripts/test_board_numbers.py
+  - .claude/skills/r-board-merge/SKILL.md
+  - .claude/skills/r-board-merge/references/recheck.md
   - .claude/skills/r-component-upgrade
   - .claude/skills/r-component-upgrade/SKILL.md
   - .claude/skills/r-develop
@@ -70,6 +80,9 @@ dependencies:
   - .claude/skills/r-node/templates/prettierignore
   - .claude/skills/r-observability
   - .claude/skills/r-observability/SKILL.md
+  - .claude/skills/r-onboard
+  - .claude/skills/r-onboard/SKILL.md
+  - .claude/skills/r-onboard/references/skill-version.md
   - .claude/skills/r-performance
   - .claude/skills/r-performance/SKILL.md
   - .claude/skills/r-plan
@@ -169,6 +182,9 @@ dependencies:
   - .claude/skills/r-skills-review
   - .claude/skills/r-skills-review/SKILL.md
   - .claude/skills/r-skills-review/references/finding-kinds.md
+  - .claude/skills/r-system-state-report
+  - .claude/skills/r-system-state-report/SKILL.md
+  - .claude/skills/r-system-state-report/references/cold-reader.md
   - .claude/skills/r-upgrade-all
   - .claude/skills/r-upgrade-all/SKILL.md
   - .claude/skills/r-ux-ui-design
@@ -191,6 +207,14 @@ dependencies:
     .claude/hooks/Regelwerk/hooks/scripts/git-command.sh: sha256:fcae1cfa1a2e9dd72486e5213f68e0d66977a4479e69c22f3480c6f220f41054
     .claude/hooks/Regelwerk/hooks/scripts/hook-command.sh: sha256:ca2964f8001c9cecf1fc1280e4afeb6a6c369efb5b9a4c653c33f940090d91ed
     .claude/skills/r-api-design/SKILL.md: sha256:dc99a1a6233e2c804bbe04977c1973f52ef4eed9f5998ca8fa5805a455e2340e
+    .claude/skills/r-board-merge-report/SKILL.md: sha256:b7cd943644a31a34166d0d7e157d7d8ff388c14084ddd0c9c7881b60bbca799e
+    .claude/skills/r-board-merge-report/merge-report.mk: sha256:41f3398cb3e7b92986eb68c3cb2de5a1d5fab9efa390b9bc83c25ed1434ddac2
+    .claude/skills/r-board-merge-report/references/finding-kinds.md: sha256:df0b05da3346d4281f4c7af47ee38236d5c4c23d1d63638a14d753eb1df44cf3
+    .claude/skills/r-board-merge-report/references/report-form.md: sha256:a11f496a12f68505cdaa779a78905e9e9f3c39608bedac3021c9b0f16bf8712f
+    .claude/skills/r-board-merge-report/scripts/board_numbers.py: sha256:3ff4a1cc1dd5f1193858d40d4a81777c40561091aab82b897786a28f4b01c118
+    .claude/skills/r-board-merge-report/scripts/test_board_numbers.py: sha256:59208ab1bdbd9c154127f4789d73fc42fea167bab59d33771d60ae854e88e807
+    .claude/skills/r-board-merge/SKILL.md: sha256:20329bd6185b010610c68d62c46d725933eb6db3e98b5d8326216617bd8d676d
+    .claude/skills/r-board-merge/references/recheck.md: sha256:b85ce090f41b4c5a352e270361ed56f1ddd2c37a9964af0b08ab71c7a4ceb4ab
     .claude/skills/r-component-upgrade/SKILL.md: sha256:6cf3e776dfdb78837a7eb8626fd60c5018154b2d578ef740661a31878d7fd5ac
     .claude/skills/r-develop/SKILL.md: sha256:bc591f19d337a2aa9d7a8d4152dd70ada5ac638424c825c9ef2e497f28c11ab3
     .claude/skills/r-github-pipeline/SKILL.md: sha256:d732753c995a5d72e020fa979947c3db1294f6d3c6641251b1a76cecab363f9b
@@ -226,6 +250,8 @@ dependencies:
     .claude/skills/r-node/templates/eslint.config.mjs: sha256:6cbf3cf6792c36613d596ee07d2b8d7513bf49b3a64c8413ef635a3650be4b9a
     .claude/skills/r-node/templates/prettierignore: sha256:560659cb38a6553c64bf2998e78e2d98be21bea15bcd4d8291c6968223912953
     .claude/skills/r-observability/SKILL.md: sha256:28991e4588203af9d41eadd4e42c142ab36343ce444b155c552b3eb1b632ff65
+    .claude/skills/r-onboard/SKILL.md: sha256:10c72b6cb59813a5a5752828af8acac1419eafbdc45e4f162bf66a541ffa9a8b
+    .claude/skills/r-onboard/references/skill-version.md: sha256:5143f5fbafcbcb364e87c528519f4b385607fe6a22cba343fc7300e99f955e26
     .claude/skills/r-performance/SKILL.md: sha256:119792bfd26f995d5019c022f46ca7ab97d8f80d29ab98f3bc75c07a46a317d0
     .claude/skills/r-plan/SKILL.md: sha256:3243af331a3ed7a355946184f91590cbfeb3ee5671a8490447bbee8f6c65e5ea
     .claude/skills/r-privacy/SKILL.md: sha256:a6fb4a0fb1b294aa6bfd09471c965f94fa1052bfa8a710acd80bf63c2873b4a6
@@ -314,16 +340,21 @@ dependencies:
     .claude/skills/r-shell/templates/Makefile.shell: sha256:3c474b688c5c001775ce933bd5611def50088765ab311c2d6d298c93c8558693
     .claude/skills/r-skills-review/SKILL.md: sha256:7c02c43fb4629a017852c18fc6623d174b8e1e538e3f4f729dd56cf04a37b2d1
     .claude/skills/r-skills-review/references/finding-kinds.md: sha256:3414cb7c4a1325f6b5bdd8964f90c633c985ea32b936aa35ed52ef28c4b76216
+    .claude/skills/r-system-state-report/SKILL.md: sha256:d4e877d892feba1bc6d616be3aef31559730bff05a94e887fe90d460b6eb2d6b
+    .claude/skills/r-system-state-report/references/cold-reader.md: sha256:ed50761d096ae7e2b8f65888d7b76fc64a3cde0224d736f4f9b3fe453447c7ea
     .claude/skills/r-upgrade-all/SKILL.md: sha256:6e321d7f6d44a051b88f04521e07cba612a9875ba250202c766c5cdb817c2b1f
     .claude/skills/r-ux-ui-design/SKILL.md: sha256:6df8435d1e20099067232fd761efdb574918abb23b6c56d0cd84110ac7ebbca5
   content_hash: sha256:644887619b34e14af8966732812893d45ec439ba7143893db6a65564c27ac79b
   skill_subset:
   - r-api-design
+  - r-board-merge
+  - r-board-merge-report
   - r-component-upgrade
   - r-develop
   - r-github-pipeline
   - r-node
   - r-observability
+  - r-onboard
   - r-performance
   - r-plan
   - r-privacy
@@ -335,6 +366,7 @@ dependencies:
   - r-security
   - r-shell
   - r-skills-review
+  - r-system-state-report
   - r-upgrade-all
   - r-ux-ui-design
 deployments:
@@ -500,6 +532,96 @@ deployments:
   - rbe/regelwerk
   active_owner: rbe/regelwerk
   content_hash: sha256:dc99a1a6233e2c804bbe04977c1973f52ef4eed9f5998ca8fa5805a455e2340e
+- kind: project-relative
+  target: claude
+  value: .claude/skills/r-board-merge
+  runtime: null
+  scope: project
+  owners:
+  - rbe/regelwerk
+  active_owner: rbe/regelwerk
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/r-board-merge-report
+  runtime: null
+  scope: project
+  owners:
+  - rbe/regelwerk
+  active_owner: rbe/regelwerk
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/r-board-merge-report/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - rbe/regelwerk
+  active_owner: rbe/regelwerk
+  content_hash: sha256:b7cd943644a31a34166d0d7e157d7d8ff388c14084ddd0c9c7881b60bbca799e
+- kind: project-relative
+  target: claude
+  value: .claude/skills/r-board-merge-report/merge-report.mk
+  runtime: null
+  scope: project
+  owners:
+  - rbe/regelwerk
+  active_owner: rbe/regelwerk
+  content_hash: sha256:41f3398cb3e7b92986eb68c3cb2de5a1d5fab9efa390b9bc83c25ed1434ddac2
+- kind: project-relative
+  target: claude
+  value: .claude/skills/r-board-merge-report/references/finding-kinds.md
+  runtime: null
+  scope: project
+  owners:
+  - rbe/regelwerk
+  active_owner: rbe/regelwerk
+  content_hash: sha256:df0b05da3346d4281f4c7af47ee38236d5c4c23d1d63638a14d753eb1df44cf3
+- kind: project-relative
+  target: claude
+  value: .claude/skills/r-board-merge-report/references/report-form.md
+  runtime: null
+  scope: project
+  owners:
+  - rbe/regelwerk
+  active_owner: rbe/regelwerk
+  content_hash: sha256:a11f496a12f68505cdaa779a78905e9e9f3c39608bedac3021c9b0f16bf8712f
+- kind: project-relative
+  target: claude
+  value: .claude/skills/r-board-merge-report/scripts/board_numbers.py
+  runtime: null
+  scope: project
+  owners:
+  - rbe/regelwerk
+  active_owner: rbe/regelwerk
+  content_hash: sha256:3ff4a1cc1dd5f1193858d40d4a81777c40561091aab82b897786a28f4b01c118
+- kind: project-relative
+  target: claude
+  value: .claude/skills/r-board-merge-report/scripts/test_board_numbers.py
+  runtime: null
+  scope: project
+  owners:
+  - rbe/regelwerk
+  active_owner: rbe/regelwerk
+  content_hash: sha256:59208ab1bdbd9c154127f4789d73fc42fea167bab59d33771d60ae854e88e807
+- kind: project-relative
+  target: claude
+  value: .claude/skills/r-board-merge/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - rbe/regelwerk
+  active_owner: rbe/regelwerk
+  content_hash: sha256:20329bd6185b010610c68d62c46d725933eb6db3e98b5d8326216617bd8d676d
+- kind: project-relative
+  target: claude
+  value: .claude/skills/r-board-merge/references/recheck.md
+  runtime: null
+  scope: project
+  owners:
+  - rbe/regelwerk
+  active_owner: rbe/regelwerk
+  content_hash: sha256:b85ce090f41b4c5a352e270361ed56f1ddd2c37a9964af0b08ab71c7a4ceb4ab
 - kind: project-relative
   target: claude
   value: .claude/skills/r-component-upgrade
@@ -860,6 +982,33 @@ deployments:
   - rbe/regelwerk
   active_owner: rbe/regelwerk
   content_hash: sha256:28991e4588203af9d41eadd4e42c142ab36343ce444b155c552b3eb1b632ff65
+- kind: project-relative
+  target: claude
+  value: .claude/skills/r-onboard
+  runtime: null
+  scope: project
+  owners:
+  - rbe/regelwerk
+  active_owner: rbe/regelwerk
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/r-onboard/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - rbe/regelwerk
+  active_owner: rbe/regelwerk
+  content_hash: sha256:10c72b6cb59813a5a5752828af8acac1419eafbdc45e4f162bf66a541ffa9a8b
+- kind: project-relative
+  target: claude
+  value: .claude/skills/r-onboard/references/skill-version.md
+  runtime: null
+  scope: project
+  owners:
+  - rbe/regelwerk
+  active_owner: rbe/regelwerk
+  content_hash: sha256:5143f5fbafcbcb364e87c528519f4b385607fe6a22cba343fc7300e99f955e26
 - kind: project-relative
   target: claude
   value: .claude/skills/r-performance
@@ -1751,6 +1900,33 @@ deployments:
   - rbe/regelwerk
   active_owner: rbe/regelwerk
   content_hash: sha256:3414cb7c4a1325f6b5bdd8964f90c633c985ea32b936aa35ed52ef28c4b76216
+- kind: project-relative
+  target: claude
+  value: .claude/skills/r-system-state-report
+  runtime: null
+  scope: project
+  owners:
+  - rbe/regelwerk
+  active_owner: rbe/regelwerk
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/r-system-state-report/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - rbe/regelwerk
+  active_owner: rbe/regelwerk
+  content_hash: sha256:d4e877d892feba1bc6d616be3aef31559730bff05a94e887fe90d460b6eb2d6b
+- kind: project-relative
+  target: claude
+  value: .claude/skills/r-system-state-report/references/cold-reader.md
+  runtime: null
+  scope: project
+  owners:
+  - rbe/regelwerk
+  active_owner: rbe/regelwerk
+  content_hash: sha256:ed50761d096ae7e2b8f65888d7b76fc64a3cde0224d736f4f9b3fe453447c7ea
 - kind: project-relative
   target: claude
   value: .claude/skills/r-upgrade-all
